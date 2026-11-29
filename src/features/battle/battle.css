@@ -1540,7 +1540,7 @@
   z-index: 7;
   pointer-events: none;
 }
-/* lightning runes: a bolt clears its column, a storm the 3x3 around it */
+/* lightning runes: a bolt clears its column, a row bolt its row, a storm the 3x3 around it */
 .er-tile .er-zap {
   position: absolute;
   inset: 4%;
