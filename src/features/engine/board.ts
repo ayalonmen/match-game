@@ -70,8 +70,8 @@ export function findGroups(g: TypeGrid): Group[] {
 }
 
 /**
- * What a big match makes: a 5 match (or an L / T of five) forges the golden d20, a straight 4 a lightning rune
- * (Ayalon, 2026-11-29: "change the 4 match to be lightning"); null for a plain match.
+ * What a big match makes: a 5 match (or an L / T of five) forges the golden d20, a straight 4 a lightning die (the
+ * d10 cube carrying a row or column bolt, Ayalon 2026-11-29); null for a plain match.
  */
 export function forgeFor(group: Group): 'd20a' | 'lightning' | null {
   if (group.maxRun >= 5 || group.cells.length >= 5) return 'd20a';

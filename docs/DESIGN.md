@@ -18,8 +18,8 @@ approved the prototype ("lock this"). The prototype is `docs/reference/ember-run
 - Dice (2026-11-26, Ayalon: "change the dice we roll to d10 and have it only with DMG ... the d20 should still have
   effects but lets have 3 effects for now that are more impactful"; `engine/fate.ts`):
   - The silver d10: tap it and it spins up to the foe and strikes for roll × 8 (a 10 crits, ×2). No 3D throw, no
-    fate, a plain tile (no halo). Since 2026-11-29 no match forges it (a match of 4 makes lightning, below); it stays
-    in the code (`debug.place(r, c, 'd20')`) and `d10Damage` still tunes it.
+    fate, a plain tile (no halo). Since 2026-11-29 the d10 a match of 4 forges carries lightning instead of
+    rolling (below); a plain one stays in the code (`debug.place(r, c, 'd20')`) and `d10Damage` still tunes it.
   - Match 5 (or an L / T of five) forges the gold d20. Tap it and Playful Roll's 3D throw comes up (`features/dice`,
     flick or tap). Its faces carry three fates as icons (seven, seven and six faces):
     Blade Storm (every rune and skull on the board turns to blades, then they all match; its matches forge no die,
@@ -28,18 +28,24 @@ approved the prototype ("lock this"). The prototype is `docs/reference/ember-run
   Without WebGL the gold die flies up in 2D and the same fate plays.
   The host can tune them: `d10Damage` (per pip, default 8), `d20Fates` (which fates are on the faces, taking
   turns; default all three) and `lightningChance` (0 to 1, default 0.05; 0 turns lightning runes off).
-- Die art (2026-11-26, Ayalon's images): on the board a silver die for the d10 (no match forges it since 2026-11-29) and a gold d20 for the golden
+- Die art (2026-11-26, Ayalon's images): on the board a silver die for the d10 (the lightning die of a match of 4) and a gold d20 for the golden
   die (`assets/ui/die-silver.webp`, `die-gold.webp`); the 3D die matches the gold one (amber faces with veins,
   thick gold edges). The next move shows in Ayalon's frame (`intent-frame.webp`): turns left in the crimson seal,
   the move's name and its effect in the capsule.
 - Lightning runes (2026-11-25): a new rune falls in charged 5% of the time (at most 3 on the board). A bolt clears
   its column, a row bolt its row, a storm the 3×3 around it, when it is matched; charged runes caught in a blast go
   off too. Fallen-in charges are a quarter bolts, a quarter row bolts, half storms.
-- Match 4 makes lightning (2026-11-29, Ayalon: "change the 4 match to be lightning and the way the lightning explode
-  is to the direction we move the piece"): the match strikes as usual and leaves one rune of its kind, charged, where
-  the swiped rune landed. Swiped left or right it is a row bolt, up or down a column bolt, whatever the match's own
-  line. A 4 made by a cascade (no swipe) follows its own line. It goes off like any lightning rune, when matched;
-  this round's blasts can't break it. Not capped by the 3 fallen-in charges (`lineCharge`, `swapAxis`, `groupAxis`).
+- Match 4 makes a lightning die (2026-11-29; Ayalon first asked for a charged rune, then the same day: "when we match 4
+  create the cube d10 but with the lightning and the direction we did before. clicking on it activate it"): the match
+  strikes as usual and the silver d10 cube forms where the swiped rune landed, charged with lightning (the zap glow and
+  a bolt badge). Swiped left or right it is a row bolt, up or down a column bolt, whatever the match's own line; a 4
+  made by a cascade follows its own line (`lineCharge`, `swapAxis`, `groupAxis`). Tapped (or swapped), it bursts into
+  that lightning: every rune on the line strikes, charged runes caught go off. It doesn't roll. Other blasts don't
+  set it off, and it doesn't count toward the 3 fallen-in charges. A d10 without a charge (only `debug.place`) still
+  rolls for damage.
+- Screen shake (2026-11-29, Ayalon: "each time we do a special move the entire screen shake abit"): a short shake
+  (`shake()`, 5px, 0.32s) whenever lightning goes off, a hero's power opens (after the cut-in) and a golden d20's fate
+  plays. None under prefers-reduced-motion.
 - The party shares 140 HP.
 - The hero's growth (2026-11-29, Playful Roll's level-up): the host passes `rules` (`rulesFor(...)` with its own
   numbers) for the hero's stats (blade, ember, burn, vial, party health, charge, cascades) and these boons, all off by
