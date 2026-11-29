@@ -34,6 +34,12 @@ approved the prototype ("lock this"). The prototype is `docs/reference/ember-run
 - Lightning runes (2026-11-25): a new rune falls in charged 5% of the time (at most 3 on the board). A bolt clears
   its column, a storm the 3×3 around it, when it is matched; charged runes caught in a blast go off too.
 - The party shares 140 HP.
+- The hero's growth (2026-11-29, Playful Roll's level-up): the host passes `rules` (`rulesFor(...)` with its own
+  numbers) for the hero's stats (blade, ember, burn, vial, party health, charge, cascades) and these boons, all off by
+  default: `furyMatches` / `furyMult` (the first N blade matches strike ×1.5, Fury Draught), `lightningMax` (most
+  lightning runes at once, 3; Wild Surge makes 4), `foeDelay` (turns added to every foe's first move, Borrowed Time),
+  `skullHeal` (health per skull broken, Grave Tithe) and `startCharge` (every hero's charge at the start, Ruby's
+  Favor).
 
 ## The enemy
 
