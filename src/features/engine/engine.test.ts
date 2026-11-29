@@ -35,8 +35,26 @@ describe('board', () => {
     const groups = findGroups(g);
     expect(groups.map((x) => [x.t, x.cells.length, forgeFor(x)]).sort()).toEqual([
       ['blade', 3, null],
-      ['ember', 4, 'd20'],
+      ['ember', 4, 'lightning'],
     ]);
+  });
+  it('a match of 4 charges along the swipe: sideways clears the row, up or down the column', async () => {
+    const { lineCharge } = await import('./fate');
+    const { swapAxis, groupAxis } = await import('./board');
+    expect(swapAxis(key(2, 3), key(2, 4))).toBe('row');
+    expect(swapAxis(key(2, 3), key(3, 3))).toBe('col');
+    const g = empty();
+    g[1][0] = g[1][1] = g[1][2] = g[1][3] = 'blade';
+    g[2][6] = g[3][6] = g[4][6] = g[5][6] = 'vial';
+    const [row, col] = findGroups(g);
+    expect(groupAxis(row)).toBe('row');
+    expect(groupAxis(col)).toBe('col');
+    // a sideways swipe into a column of four still clears the row: the swipe decides
+    expect(lineCharge('row', groupAxis(col))).toBe('row');
+    expect(lineCharge('col', groupAxis(row))).toBe('bolt');
+    // a cascade follows its own line
+    expect(lineCharge(null, groupAxis(row))).toBe('row');
+    expect(lineCharge(null, groupAxis(col))).toBe('bolt');
   });
   it('joins an L of five into one group that forges a golden die', () => {
     const g = empty();
@@ -133,9 +151,10 @@ describe('thrown die and lightning runes', () => {
     expect(d.dmg).toBe(d.roll * 3 * (d.roll === 10 ? 2 : 1));
     for (let i = 0; i < 200; i++) expect(spawnCharge(rng, 0, 0)).toBeNull();
   });
-  it('a bolt clears its column, a storm the 3x3 around it (cut at the edges)', async () => {
+  it('a bolt clears its column, a row bolt its row, a storm the 3x3 around it (cut at the edges)', async () => {
     const { blastCells } = await import('./fate');
     expect(blastCells('bolt', 2, 3)).toEqual([0, 1, 2, 3, 4, 5].map((r) => key(r, 3)));
+    expect(blastCells('row', 2, 3)).toEqual([0, 1, 2, 3, 4, 5, 6].map((c) => key(2, c)));
     expect(blastCells('storm', 2, 3)).toHaveLength(9);
     expect(blastCells('storm', 0, 0).sort((a, b) => a - b)).toEqual([key(0, 0), key(0, 1), key(1, 0), key(1, 1)]);
   });
