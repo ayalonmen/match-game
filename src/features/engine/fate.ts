@@ -1,10 +1,11 @@
 import { pick, type Rng } from './rng';
-import { COLS, ROWS, key } from './board';
+import { COLS, ROWS, key, type Axis } from './board';
 
 /*
   The dice (2026-11-26, Ayalon: "change the dice we roll to d10 and have it only with DMG ... the d20 should still
   have effects but lets have 3 effects for now that are more impactful").
-  - A match of 4 forges a silver d10: tapped, it rolls 1-10 and strikes for that many times D10.mult (a 10 doubles).
+  - The silver d10: tapped, it rolls 1-10 and strikes for that many times D10.mult (a 10 doubles). Since 2026-11-29 a
+    match of 4 makes a lightning rune instead (`lineCharge`), so no match forges the d10; it stays for the host's tuning.
   - A match of 5 forges the gold d20: thrown in 3D, every face carries one of three big fates, shown as its icon.
   Both are decided from the seeded RNG before anything moves.
 */
@@ -69,8 +70,11 @@ export function rollFate(rng: Rng, party = 4, faces: readonly FateId[] = FACES):
 
 /* ---------- lightning runes ---------- */
 
-/** A rune can spawn charged: a bolt clears its column, a storm the 3x3 around it, when it is matched. */
-export type Charge = 'bolt' | 'storm';
+/**
+ * A charged rune goes off when it is matched: a bolt clears its column, a row bolt its row, a storm the 3x3 around
+ * it. A match of 4 makes a bolt or a row bolt along the swipe that made it.
+ */
+export type Charge = 'bolt' | 'row' | 'storm';
 
 export const LIGHTNING = {
   /** The chance a new rune falls in charged. */
@@ -83,6 +87,7 @@ export const LIGHTNING = {
 export function blastCells(charge: Charge, r: number, c: number): number[] {
   const out: number[] = [];
   if (charge === 'bolt') for (let rr = 0; rr < ROWS; rr++) out.push(key(rr, c));
+  else if (charge === 'row') for (let cc = 0; cc < COLS; cc++) out.push(key(r, cc));
   else
     for (let rr = r - 1; rr <= r + 1; rr++)
       for (let cc = c - 1; cc <= c + 1; cc++) if (rr >= 0 && rr < ROWS && cc >= 0 && cc < COLS) out.push(key(rr, cc));
@@ -97,9 +102,16 @@ export function crossCells(r: number, c: number): number[] {
   return [...out];
 }
 
+/**
+ * The lightning rune a match of 4 makes: swiped left or right it clears the row, up or down the column. A match made
+ * by a cascade (no swipe) follows its own line.
+ */
+export const lineCharge = (swipe: Axis | null, line: Axis): Charge => ((swipe ?? line) === 'row' ? 'row' : 'bolt');
+
 /** A new rune's charge, if any, given how many charged runes are on the board already. */
 export function spawnCharge(rng: Rng, onBoard: number, chance: number = LIGHTNING.chance): Charge | null {
   if (onBoard >= LIGHTNING.max) return null;
   if (rng() >= chance) return null;
-  return rng() < 0.5 ? 'bolt' : 'storm';
+  const u = rng();
+  return u < 0.25 ? 'bolt' : u < 0.5 ? 'row' : 'storm';
 }

@@ -69,12 +69,23 @@ export function findGroups(g: TypeGrid): Group[] {
   return Object.values(groups).map((x) => ({ ...x, cells: [...x.cells] }));
 }
 
-/** A 4 match forges a d20, a 5 match (or an L / T of five) a golden one; null for a plain match. */
-export function forgeFor(group: Group): 'd20' | 'd20a' | null {
+/**
+ * What a big match makes: a 5 match (or an L / T of five) forges the golden d20, a straight 4 a lightning rune
+ * (Ayalon, 2026-11-29: "change the 4 match to be lightning"); null for a plain match.
+ */
+export function forgeFor(group: Group): 'd20a' | 'lightning' | null {
   if (group.maxRun >= 5 || group.cells.length >= 5) return 'd20a';
-  if (group.maxRun >= 4) return 'd20';
+  if (group.maxRun >= 4) return 'lightning';
   return null;
 }
+
+/** Which way a swipe went: along a row (left / right) or a column (up / down). */
+export type Axis = 'row' | 'col';
+export const swapAxis = (a: number, b: number): Axis => (rc(a)[0] === rc(b)[0] ? 'row' : 'col');
+
+/** The line a match lies along (its longest run). */
+export const groupAxis = (group: Group): Axis =>
+  group.longest.length > 1 && rc(group.longest[0])[0] === rc(group.longest[1])[0] ? 'row' : 'col';
 
 export function swapCells(g: TypeGrid, a: number, b: number) {
   const [r1, c1] = rc(a),
