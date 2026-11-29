@@ -499,7 +499,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (isDie(t))
       el.innerHTML =
         // the silver d10 stays plain (Ayalon: "more simpler"); the gold d20 keeps its rays and halo
-        (t === 'd20a' ? '<div class="er-rays"></div><div class="er-halo"></div>' : '') + dieHTML(t, rune, s);
+        (t === 'd20a' ? '<div class="er-rays"></div><div class="er-halo"></div>' : '') +
+        (charge ? '<span class="er-zap"></span>' : '') +
+        dieHTML(t, rune, s) +
+        (charge ? `<span class="er-chg">${CHARGE_BADGE[charge]}</span>` : '');
     else
       el.innerHTML =
         (charge ? '<span class="er-zap"></span>' : '') +
@@ -509,7 +512,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     gsap.set(el, { x: c * s, y: r * s });
     return { id: ++uid, type: t, el, rune, charge };
   }
-  const chargedOnBoard = () => grid.reduce((n, row) => n + row.filter((t) => t?.charge).length, 0);
+  const chargedOnBoard = () => grid.reduce((n, row) => n + row.filter((t) => t?.charge && !isDie(t.type)).length, 0);
   /** Turns a rune on the board into a lightning rune (Storm Call). */
   function charge(r: number, c: number, ch: Charge) {
     const t = tile(r, c);
@@ -1061,15 +1064,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       // 4 and 5: hold, then the lightning rune or the golden d20 forms where the runes met
       await wait(260);
       const [r, c] = rc(spawn.at);
-      if (spawn.charge) {
-        grid[r][c] = makeTile(spawn.rune, r, c, spawn.rune, spawn.charge);
-        gsap.from(tile(r, c).el, { scale: 0, duration: 0.4, ease: 'back.out(2.4)' });
-        chargeFx(r, c, spawn.charge);
-      } else {
-        grid[r][c] = makeTile(spawn.die!, r, c, spawn.rune);
-        gsap.from(tile(r, c).el, { scale: 0, rotation: -180, duration: 0.45, ease: 'back.out(2)' });
-        forgeFx(r, c, spawn.die === 'd20a');
-      }
+      grid[r][c] = makeTile(spawn.die!, r, c, spawn.rune, spawn.charge);
+      gsap.from(tile(r, c).el, { scale: 0, rotation: -180, duration: 0.45, ease: 'back.out(2)' });
+      if (spawn.charge) chargeFx(r, c, spawn.charge);
+      else forgeFx(r, c, spawn.die === 'd20a');
       await wait(320);
     } else await wait(80);
     // 3. the light flies to its target
@@ -1151,6 +1149,30 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
    * swiped rune landed) and `swipe` the way the swipe went, which aims a match of 4's lightning; both are only for
    * the first round.
    */
+  /**
+   * Lightning going off: the first blasts, then every charged rune they catch (a lightning die is only set off by a
+   * tap). Returns the blasts in order and the cells they break, less `spared` (the match's own runes).
+   */
+  function chainBlasts(first: [number, Charge][], spared: Set<number>) {
+    const fired = new Set<number>(),
+      blasts: [number, Charge][] = [],
+      hitCells = new Set<number>(),
+      queue = [...first];
+    while (queue.length) {
+      const [k, ch] = queue.shift()!;
+      if (fired.has(k)) continue;
+      fired.add(k);
+      blasts.push([k, ch]);
+      const [r, c] = rc(k);
+      for (const b of blastCells(ch, r, c)) {
+        if (b === k) continue;
+        if (!spared.has(b)) hitCells.add(b);
+        const bt = grid[rc(b)[0]][rc(b)[1]];
+        if (bt?.charge && !isDie(bt.type) && !fired.has(b)) queue.push([b, bt.charge]);
+      }
+    }
+    return { blasts, hitCells };
+  }
   async function resolve(origins: number[] | null, mult = 1, swipe: Axis | null = null) {
     let combo = 0;
     while (!S.over) {
@@ -1170,7 +1192,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           spawns.push(
             made === 'd20a'
               ? { at, rune: g.t, die: 'd20a' }
-              : { at, rune: g.t, charge: lineCharge(swipe, groupAxis(g)) },
+              : { at, rune: g.t, die: 'd20', charge: lineCharge(swipe, groupAxis(g)) },
           );
         }
       }
@@ -1186,23 +1208,13 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       }
       const inGroups = new Set(groups.flatMap((g) => g.cells));
       // lightning runes in a match go off; a charged rune caught in a blast goes off too
-      const fired = new Set<number>(),
-        blasts: [number, Charge][] = [],
-        hitCells = new Set<number>();
-      const queue = [...inGroups].filter((k) => grid[rc(k)[0]][rc(k)[1]]?.charge);
-      while (queue.length) {
-        const k = queue.shift()!;
-        if (fired.has(k)) continue;
-        fired.add(k);
-        const [r, c] = rc(k),
-          ch = tile(r, c).charge!;
-        blasts.push([k, ch]);
-        for (const b of blastCells(ch, r, c)) {
-          if (!inGroups.has(b)) hitCells.add(b);
-          const bt = grid[rc(b)[0]][rc(b)[1]];
-          if (bt?.charge && !fired.has(b)) queue.push(b);
-        }
-      }
+      const { blasts, hitCells } = chainBlasts(
+        [...inGroups].flatMap((k) => {
+          const ch = grid[rc(k)[0]][rc(k)[1]]?.charge;
+          return ch ? [[k, ch] as [number, Charge]] : [];
+        }),
+        inGroups,
+      );
       // a new lightning rune or die is safe from this round's blasts
       for (const sp of spawns) hitCells.delete(sp.at);
       await strikeGroups(
@@ -1441,7 +1453,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       else if (ch === 'row') rowBeam(r, c);
       else storm(r, c);
     }
-    if (!reduce) gsap.fromTo(app, { y: -6 }, { y: 0, duration: 0.4, ease: 'elastic.out(1,.3)' });
+    shake();
     await wait(220);
     await clearCells(cells, m);
   }
@@ -1570,6 +1582,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     return dice;
   }
   async function applyFate(f: FateRoll, at: [number, number]) {
+    shake();
     switch (f.fate.id) {
       case 'bladeStorm': {
         // every rune and skull on the board turns to blades, one wave down the board, then they all match
@@ -1640,13 +1653,15 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     hideHint();
     const t = tile(r, c),
       dieType = t.type as Die,
-      rune = t.rune || 'ruby';
+      rune = t.rune || 'ruby',
+      ch = t.charge;
     let tgt: Zone = target || S.lock || zone(c);
     if (!S.foes[tgt].alive) tgt = 'vexa';
     const [x0, y0] = cellXY(r, c);
     gsap.to(t.el, { scale: 0, opacity: 0, duration: 0.2, onComplete: () => t.el.remove() });
     grid[r][c] = null;
-    if (dieType === 'd20') await rollD10At(rune, tgt, x0, y0);
+    if (dieType === 'd20' && ch) await fireLightningDie(r, c, ch);
+    else if (dieType === 'd20') await rollD10At(rune, tgt, x0, y0);
     else await throwD20(dieType, rune, tgt, x0, y0);
     if (dead) return;
     await wait(400);
@@ -1656,7 +1671,19 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     noForge = false;
     await afterMove(true);
   }
-  /** The silver d10 (a match of 4): it spins up to the foe and strikes for its roll. Damage only. */
+  /**
+   * The lightning die (a match of 4, 2026-11-29): tapped, it bursts into the lightning it was forged with, along the
+   * row or the column of the swipe that made it; every rune on the line strikes and charged runes caught go off.
+   */
+  async function fireLightningDie(r: number, c: number, ch: Charge) {
+    const k = key(r, c),
+      [x, y] = cellXY(r, c);
+    ring(x, y, 'rgba(220,240,255,1)', 4, s * 0.3);
+    sparks(x, y, 24);
+    const { blasts, hitCells } = chainBlasts([[k, ch]], new Set([k]));
+    await lightning(blasts, [...hitCells], 1);
+  }
+  /** The silver d10 (a debug-placed die without lightning): it spins up to the foe and strikes for its roll. Damage only. */
   async function rollD10At(rune: Rune, tgt: Zone, x0: number, y0: number) {
     const d = rollD10(rng, o.d10Damage);
     let [x1, y1] = foeXY(tgt);
@@ -1745,6 +1772,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       card = $(`.er-hc[data-h=${id}]`);
     gsap.fromTo(card, { y: 0 }, { y: -14, duration: 0.18, yoyo: true, repeat: 1, ease: 'power2.out' });
     await cutIn(h);
+    shake();
     if (id === 'kael') {
       const cells: number[] = [];
       for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (type(r, c) === 'blade') cells.push(key(r, c));
@@ -2216,6 +2244,26 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     kick();
   }
   /** A thunderclap: a low crack and a hiss. */
+  /**
+   * A short shake of the whole screen for every special move (Ayalon, 2026-11-29: "each time we do a special move the
+   * entire screen shake abit"): a die or a power used, lightning going off. None under prefers-reduced-motion.
+   */
+  function shake(power = 1) {
+    if (reduce) return;
+    const a = 5 * power;
+    gsap.killTweensOf(app, 'x,y');
+    gsap.to(app, {
+      keyframes: [
+        { x: -a, y: a * 0.4 },
+        { x: a, y: -a * 0.4 },
+        { x: -a * 0.6, y: a * 0.3 },
+        { x: a * 0.4, y: 0 },
+        { x: 0, y: 0 },
+      ],
+      duration: 0.32,
+      ease: 'none',
+    });
+  }
   function crack() {
     tone(1400, 0.25, 'sawtooth', 0.06, 0.3);
     tone(90, 0.35, 'square', 0.05, 0.5);
@@ -2345,7 +2393,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }[g.t];
     void slash(x0, y0, x1, y1, 0, 0.1, 0.3, glow, true);
   }
-  // a match of 4: the rune it leaves charges with lightning, a crackle along the line it will clear
+  // a match of 4: the d10 forms charged with lightning, a crackle along the line it will clear
   function chargeFx(r: number, c: number, ch: Charge) {
     const [x, y] = cellXY(r, c),
       [dx, dy] = ch === 'row' ? [s * 1.3, 0] : [0, s * 1.3];
@@ -2356,7 +2404,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     bolt(x, y, x + dx, y + dy, { w: 2.6, jag: 0.25, forks: 0, decay: 0.08 });
     sparks(x, y, 18);
     float(
-      ch === 'row' ? 'Lightning · row' : 'Lightning · column',
+      ch === 'row' ? 'Lightning die · row' : 'Lightning die · column',
       'armor',
       Math.min(Math.max(x, 130), app.clientWidth - 130),
       y - s * 0.6,
@@ -2909,7 +2957,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       <li><img src="${IMG.vial}" alt=""><span>Vials heal the party, shields give armor that blocks her hits.</span></li>
       <li><img class="er-face-mini" src="${esc(HEROES[HEROES.length - 1].face)}" alt=""><span>${chargeLine} Tap a full portrait to use the power, for free.</span></li>
       <li><div class="er-mini er-mini-stone">ᛉ</div><span>${WARDS ? `Two wards guard ${E}: each one standing cuts her damage taken by 25%. The number on each foe is turns until it acts.` : alone}</span></li>
-      <li><div class="er-mini er-mini-zap">⚡</div><span>Match 4 and the rune left behind charges with lightning, aimed the way you swiped: sideways it will clear its row, up or down its column. Some runes fall in charged too (a storm clears the 3×3 around it). Match a charged rune to set it off.</span></li>
+      <li><div class="er-mini er-mini-zap">⚡</div><span>Match 4 to forge a lightning die, aimed the way you swiped: tap it and lightning clears its row (if you swiped sideways) or its column (up or down). Some runes fall in charged too (a storm clears the 3×3 around it): match one to set it off.</span></li>
       <li><div class="er-mini">20</div><span>Match 5 for the golden d20: tap it, flick the die, and the face it lands on is your fate: Blade Storm (every rune turns to blades), Hero Surge (a random hero's power, free) or Tempest (lightning runes that all go off).</span></li>
     </ul>
     <button class="er-btn er-go-btn">Fight</button></div>`;

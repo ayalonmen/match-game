@@ -4,8 +4,8 @@ import { COLS, ROWS, key, type Axis } from './board';
 /*
   The dice (2026-11-26, Ayalon: "change the dice we roll to d10 and have it only with DMG ... the d20 should still
   have effects but lets have 3 effects for now that are more impactful").
-  - The silver d10: tapped, it rolls 1-10 and strikes for that many times D10.mult (a 10 doubles). Since 2026-11-29 a
-    match of 4 makes a lightning rune instead (`lineCharge`), so no match forges the d10; it stays for the host's tuning.
+  - The silver d10: tapped, it rolls 1-10 and strikes for that many times D10.mult (a 10 doubles). Since 2026-11-29 the
+    d10 a match of 4 forges carries lightning (`lineCharge`) and bursts into it when tapped instead of rolling.
   - A match of 5 forges the gold d20: thrown in 3D, every face carries one of three big fates, shown as its icon.
   Both are decided from the seeded RNG before anything moves.
 */
