@@ -41,6 +41,12 @@ approved the prototype ("lock this"). The prototype is `docs/reference/ember-run
   line. A 4 made by a cascade (no swipe) follows its own line. It goes off like any lightning rune, when matched;
   this round's blasts can't break it. Not capped by the 3 fallen-in charges (`lineCharge`, `swapAxis`, `groupAxis`).
 - The party shares 140 HP.
+- The hero's growth (2026-11-29, Playful Roll's level-up): the host passes `rules` (`rulesFor(...)` with its own
+  numbers) for the hero's stats (blade, ember, burn, vial, party health, charge, cascades) and these boons, all off by
+  default: `furyMatches` / `furyMult` (the first N blade matches strike ×1.5, Fury Draught), `lightningMax` (most
+  lightning runes at once, 3; Wild Surge makes 4), `foeDelay` (turns added to every foe's first move, Borrowed Time),
+  `skullHeal` (health per skull broken, Grave Tithe) and `startCharge` (every hero's charge at the start, Ruby's
+  Favor).
 
 ## The enemy
 

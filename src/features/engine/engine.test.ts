@@ -163,4 +163,17 @@ describe('thrown die and lightning runes', () => {
     const rng = createRng(1);
     for (let i = 0; i < 500; i++) expect(spawnCharge(rng, LIGHTNING.max)).toBeNull();
   });
+
+  it('spawns charged runes up to the max the rules give (Wild Surge)', async () => {
+    const { spawnCharge, LIGHTNING } = await import('./fate');
+    const rng = createRng(3);
+    for (let i = 0; i < 500; i++) expect(spawnCharge(rng, 4, 1, 4)).toBeNull();
+    expect(spawnCharge(rng, LIGHTNING.max, 1, 4)).not.toBeNull();
+  });
+
+  it('leaves the boons off by default', () => {
+    const r = rulesFor();
+    expect([r.furyMatches, r.foeDelay, r.skullHeal, r.startCharge]).toEqual([0, 0, 0, 0]);
+    expect(r.lightningMax).toBe(3);
+  });
 });

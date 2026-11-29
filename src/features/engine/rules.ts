@@ -37,6 +37,20 @@ export interface Rules {
   dieFumble: number;
   dieBonus: number;
   dieDC: number;
+  /*
+    The hero's boons (Playful Roll's level-up, 2026-11-29). Optional so a host's older rules still work: unset is off.
+  */
+  /** The first this-many blade matches of a fight strike ×furyMult (Fury Draught). */
+  furyMatches?: number;
+  furyMult?: number;
+  /** Most lightning runes on the board at once (default LIGHTNING.max; Wild Surge makes it 4). */
+  lightningMax?: number;
+  /** Turns added to every foe's first move (Borrowed Time). */
+  foeDelay?: number;
+  /** Health each skull broken gives the party (Grave Tithe). */
+  skullHeal?: number;
+  /** Every hero's charge at the start of a fight, in percent (Ruby's Favor). */
+  startCharge?: number;
   /** Vexa's two wards: the Ash Ward hits the party, the Hex Ward curses runes. */
   wards: boolean;
   foes: { left: FoeRules; vexa: FoeRules; right: FoeRules };
@@ -104,6 +118,12 @@ export function rulesFor(opts: RulesOptions = {}): Rules {
     dieFumble: 8,
     dieBonus: 2,
     dieDC: 12,
+    furyMatches: 0,
+    furyMult: 1.5,
+    lightningMax: 3,
+    foeDelay: 0,
+    skullHeal: 0,
+    startCharge: 0,
     wards,
     foes: {
       left: scale(foe({ name: 'Ash Ward', hp: 140, every: 3, dmg: 14 })),

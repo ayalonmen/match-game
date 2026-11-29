@@ -108,9 +108,14 @@ export function crossCells(r: number, c: number): number[] {
  */
 export const lineCharge = (swipe: Axis | null, line: Axis): Charge => ((swipe ?? line) === 'row' ? 'row' : 'bolt');
 
-/** A new rune's charge, if any, given how many charged runes are on the board already. */
-export function spawnCharge(rng: Rng, onBoard: number, chance: number = LIGHTNING.chance): Charge | null {
-  if (onBoard >= LIGHTNING.max) return null;
+/** A new rune's charge, if any, given how many charged runes are on the board already (at most `max`). */
+export function spawnCharge(
+  rng: Rng,
+  onBoard: number,
+  chance: number = LIGHTNING.chance,
+  max: number = LIGHTNING.max,
+): Charge | null {
+  if (onBoard >= max) return null;
   if (rng() >= chance) return null;
   const u = rng();
   return u < 0.25 ? 'bolt' : u < 0.5 ? 'row' : 'storm';

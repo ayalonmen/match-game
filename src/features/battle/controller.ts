@@ -23,6 +23,7 @@ import {
   type FateId,
   blastCells,
   spawnCharge,
+  LIGHTNING,
   forgeFor,
   groupAxis,
   lineCharge,
@@ -171,6 +172,8 @@ export interface State {
   over: boolean;
   queue: [string, string][];
   foes: Record<Zone, Foe>;
+  /** Blade matches left that strike harder (Fury Draught). */
+  fury: number;
 }
 interface Particle {
   x: number;
@@ -715,7 +718,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
             r,
             c,
             'ruby',
-            spawnCharge(rng, chargedOnBoard(), o.lightningChance) ?? undefined,
+            spawnCharge(rng, chargedOnBoard(), o.lightningChance, N.lightningMax ?? LIGHTNING.max) ?? undefined,
           ),
           startY = (r - w - 1) * s * 1.12 - s * 0.15;
         gsap.set(t.el, { y: startY });
@@ -853,6 +856,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       const [x, y] = cellXY(r, c);
       if (t === 'skull') {
         gsap.to(tile(r, c).el, { scale: 1.4, opacity: 0, duration: 0.25 });
+        heal += N.skullHeal ?? 0;
         continue;
       }
       charge[t] = (charge[t] ?? 0) + 1;
@@ -966,9 +970,11 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   async function strikeGroups(groups: Group[], extra: number[], m: number, combo: number, spawns: Spawn[]) {
     const ks = 1 + 0.35 * (combo - 1);
     if (combo >= 3 && !reduce) gsap.fromTo(app, { x: -3 * combo }, { x: 0, duration: 0.45, ease: 'elastic.out(1,.3)' });
+    let skulls = 0;
     for (const k of extra) {
       const [r, c] = rc(k);
       if (type(r, c) === 'skull') {
+        skulls++;
         const [x, y] = cellXY(r, c),
           el = tile(r, c).el;
         breakFx('skull', x, y, 1);
@@ -976,6 +982,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         gsap.to(el, { scale: 1.4, opacity: 0, duration: 0.25, onComplete: () => el.remove() });
       }
     }
+    skullHeal(skulls);
     tone(520, 0.08, 'square', 0.04);
     await Promise.all(
       groups.map((g, gi) =>
@@ -990,10 +997,21 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     );
     render();
   }
+  /** Grave Tithe: each skull broken heals the party. */
+  function skullHeal(n: number) {
+    const h = (N.skullHeal ?? 0) * n;
+    if (!h) return;
+    const real = Math.min(h, S.maxHp - S.hp);
+    S.hp += real;
+    const [x, y] = appXY(heroBar);
+    float('+' + h, 'heal', x, y - 16);
+  }
   async function orbGroup(g: Group, gi: number, m: number, ks: number, spawn?: Spawn) {
     const t = g.t,
       n = g.cells.length,
       C = COL[t];
+    // Fury Draught: the fight's first blade matches strike harder (counted now, before the light flies)
+    const fury = t === 'blade' && S.fury > 0 ? (S.fury--, N.furyMult ?? 1.5) : 1;
     let ar = 0,
       ac2 = 0;
     if (spawn) [ar, ac2] = rc(spawn.at);
@@ -1062,7 +1080,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       if (!WARDS) dest = [cellXY(0, ac2)[0], dest[1] + (Math.random() * 40 - 20)];
       const d = dest;
       apply = () => {
-        hit(z, N[t] * n * m, m >= 2 ? 'crit' : 'dmg');
+        hit(z, N[t] * n * m * fury, m >= 2 || fury > 1 ? 'crit' : 'dmg');
         if (t === 'ember') {
           const f = liveFoe(z);
           if (f.alive) f.burn++;
@@ -2901,7 +2919,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     });
   }
   function freshFoe(f: FoeRules): Foe {
-    return { ...f, max: f.hp, cd: f.every, burn: 0, alive: true, enraged: false, next: 'lash' };
+    return { ...f, max: f.hp, cd: f.every + (N.foeDelay ?? 0), burn: 0, alive: true, enraged: false, next: 'lash' };
   }
   function start(first = false) {
     const F = N.foes;
@@ -2909,7 +2927,11 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       hp: N.heroHp,
       maxHp: N.heroHp,
       armor: 0,
-      charge: Object.fromEntries(HEROES.map((h) => [h.id, 0])) as Record<HeroId, number>,
+      charge: Object.fromEntries(HEROES.map((h) => [h.id, Math.min(100, N.startCharge ?? 0)])) as Record<
+        HeroId,
+        number
+      >,
+      fury: N.furyMatches ?? 0,
       moves: 0,
       lock: null,
       busy: false,
