@@ -1953,3 +1953,39 @@ div.er-ce-flash {
   top: auto;
   bottom: 8px;
 }
+/* Clash (board rules, 2026-12-16): turns until she attacks, in a small crimson seal */
+.er-ce-cd {
+  flex: none;
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 13px;
+  line-height: 1;
+  color: #fff;
+  background: radial-gradient(circle at 40% 35%, #e2455a, #7a0f1f 75%);
+  border: 1px solid var(--bronze);
+}
+.er-ce-cd.er-soon {
+  box-shadow: 0 0 8px #ff5a5a;
+  animation: er-pulse 0.7s ease-in-out infinite alternate;
+}
+/* the cross rune and the shard glow gold, not lightning blue */
+.er-tile.er-ch-plus .er-zap,
+.er-tile.er-ch-shard .er-zap {
+  background: radial-gradient(circle, rgba(255, 220, 140, 0.55), transparent 70%);
+  box-shadow: 0 0 14px rgba(255, 200, 90, 0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-ce-cd.er-soon {
+    animation: none;
+  }
+}
+.er-tile.er-ch-plus img,
+.er-tile.er-ch-shard img {
+  filter: drop-shadow(0 0 5px rgba(255, 205, 110, 0.95)) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7));
+}

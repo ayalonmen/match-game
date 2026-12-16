@@ -72,27 +72,33 @@ Puzzles rules, similar animations, and gameplay. make 3 enemies instead of one";
 The host turns it on with `mode="clash"` (or its own `rules` from `clashRulesFor()`); the Vexa fight is untouched.
 Mechanics only: no names, art, text or layout from that game. Rules in `engine/clash.ts`, tested in `clash.test.ts`.
 
+- Board rules as in that game (2026-12-16, Hadar: "I want to make the rules and animations identical to Empires &
+  Puzzles in the gameplay board mechanics"). The board stays 7x6 (theirs is 7x5) because the gold frame art is drawn
+  for 7x6.
 - Three enemies stand over the board: left over columns 0-1, centre over 2-4, right over 5-6. Each has an element (a
-  rune), health, a basic attack, a charge bar and a special. The demo (`?clash`) fields the Drowned (vial, 360 HP,
-  hits 4, Undertow: 14 and 2 skulls), Vexa (ruby, 560 HP, hits 5, 7 enraged under half, Soul Lash: 24) and Edda
-  (ward, 360 HP, hits 4, Hex: 3 skulls and +15% charge to her allies). A host passes its own as `enemies`
-  (`EnemyDef`: a `figure` cutout, or a `portrait` painting shown in a gold arch).
+  rune), health, a basic attack on her own countdown (the crimson seal on her card), a charge bar and a special. The
+  demo (`?clash`) fields the Drowned (vial, 420 HP, 9 every 2 turns, Undertow: 14 and 2 skulls), Vexa (ruby, 640 HP,
+  14 every 3 turns, 18 enraged under half, Soul Lash: 24) and Edda (ward, 420 HP, 8 every 2 turns, Hex: 3 skulls and
+  +15% charge to her allies). A host passes its own as `enemies` (`EnemyDef`: a `figure` cutout, or a `portrait`
+  painting shown in a gold arch).
+- Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
+  flashes, then flies straight up its own column, one after another from the bottom, and hits the enemy above it:
+  its hero's attack (Kael's blades 10, Mara's embers 9, Garran's wards 6, Elin's vials 6), 1 when no hero of that rune
+  fights (rubies always). The damage shows once per enemy as the last rune lands. Each cascade adds +10%.
 - Elements: each rune beats the next, blade > vial > ember > ruby > ward > blade. Strong hits x2, resisted x0.5,
-  shown as a gold "Strong" or a grey "Resisted" over the number. Powers, dice and burn ignore elements.
-- Every rune attacks: a group hits the enemy above its column for attack x size (blade 10, ember 9, ward 6, vial 6,
-  ruby 5), +25% a cascade as before. Wards also add +1 armor and vials +1 HP a rune; embers add a burn stack.
+  shown as a gold "Strong" or a grey "Resisted" over the number. Powers ignore elements.
+- Open sky: once an enemy falls, runes in her columns fly off the top: no hit, double charge. Those columns tint blue.
+- A straight 4 leaves a cross rune where the swiped rune landed (clears itself and its four neighbours); a 5, or an
+  L / T of five, a shard (clears every rune of its kind). Both glow gold and go off when matched; the runes they clear
+  fly up as attacks. No dice and no fallen-in lightning in Clash.
 - Heroes charge at their own pace: Kael and Mara fill in 10 runes, Garran in 8, Elin in 12; rubies give everyone 4%.
-- Open sky: once an enemy falls, a group in her columns hits nothing and charges its hero x2. Those columns tint blue.
-- Enemy turn: burn ticks, then left to right each enemy's bar fills (+8% per match that hit her, +5% a turn); full,
-  she fires her special and empties, else she makes her basic attack (a lunge and a claw across the party bar).
-- Shield Wall in Clash: +20 armor and every enemy loses 30% of her charge (no countdowns here). Fire Volley spreads
-  over the living enemies. Battle Focus and Mending Herbs are unchanged.
-- The look: each enemy's card (element orb, name, health, charge bar, Burning / Enraged chips) over her figure; a
-  match's light splits into one spark per rune that rise up the column one after another; a fallen enemy dissolves
-  into embers. Under prefers-reduced-motion the sparks stay one ball and the breathing stops.
+- Tapping an enemy aims the powers (Fire Volley's arrows all go to her); runes always go up their own column.
+- Enemy turn: each enemy's bar fills (+6% for each rune that hit her, +3% a turn). Then left to right: full, she
+  fires her special and empties; otherwise her countdown ticks and at 0 she attacks (a lunge and a claw across the
+  party bar) and it resets. Shield Wall adds a turn to every countdown, as in the Vexa fight.
 - Win when all three fall. `BattleResult.enemies` lists each one's health left; the tier uses their total.
-- Balance: first pass from a bot that plays the first match it finds and fires powers when full; on normal it won 3
-  of 3 finished fights in 20 to 30 moves with 84-140 HP left. Tune by hand on a phone.
+- Balance: a bot that plays the first match it finds and fires powers when full won 4 of 4 fights on normal in 19 to
+  31 moves with 55-114 HP left. Tune by hand on a phone.
 
 ## The look (2026-11-25)
 

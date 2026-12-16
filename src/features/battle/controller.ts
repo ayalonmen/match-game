@@ -35,6 +35,8 @@ import {
   basicAttack,
   beats,
   beatenBy,
+  clashForge,
+  shardCells,
   type Affinity,
   type ClashRules,
   type EnemyDef,
@@ -298,6 +300,10 @@ const CHARGE_BADGE: Record<Charge, string> = {
   row: `<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(90 12 12)">${BOLT_BADGE}</g></svg>`,
   storm:
     '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#cfefff" stroke-width="2"/><path d="M13 4l-5 9h3l-1 7 5-9h-3z" fill="#fff"/></svg>',
+  // Clash: the cross rune of a match of 4 and the shard of a match of 5
+  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" fill="#fff" stroke="#7a4a12" stroke-width="1.2"/></svg>',
+  shard:
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l7 9-7 13-7-13z" fill="#fff4c8" stroke="#7a4a12" stroke-width="1.2"/><path d="M5 10h14M12 1l-3 9 3 13 3-13z" fill="none" stroke="#c98a2a" stroke-width="1"/></svg>',
 };
 const esc = (t: string) =>
   t.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] ?? ch);
@@ -316,10 +322,10 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
       : art
         ? `<img class="er-ce-img er-ce-portrait" src="${esc(art)}" alt="${esc(e.name)}"><img class="er-ce-flash er-ce-portrait" src="${esc(art)}" alt="">`
         : `<div class="er-ce-img er-ce-sigil"><img src="${IMG[e.element]}" alt="${esc(e.name)}"></div><div class="er-ce-flash"></div>`;
-    return `<div class="er-ce er-el-${e.element}" data-foe="${k}" role="button" aria-label="${esc(e.name)}: aim every rune here">
+    return `<div class="er-ce er-el-${e.element}" data-foe="${k}" role="button" aria-label="${esc(e.name)}: aim powers here">
       <div class="er-ce-fig"><div class="er-ce-body">${body}</div></div>
       <div class="er-ce-card">
-        <div class="er-ce-top"><span class="er-ce-el" title="${RUNE_PLURAL[beatenBy(e.element)]} hit hard, ${RUNE_PLURAL[beats(e.element)]} are resisted"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span></div>
+        <div class="er-ce-top"><span class="er-ce-el" title="${RUNE_PLURAL[beatenBy(e.element)]} hit hard, ${RUNE_PLURAL[beats(e.element)]} are resisted"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span><span class="er-ce-cd" title="Turns until she attacks">${e.every}</span></div>
         <div class="er-bar er-ce-hp"><b></b><i></i><span class="er-num"></span></div>
         <div class="er-ce-mana"><i></i></div>
         <div class="er-ce-chips"><span class="er-ce-burn" hidden></span><span class="er-ce-rage" hidden>Enraged</span></div>
@@ -331,7 +337,7 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
     <div class="er-bossbar" hidden></div>
     <div class="er-cx">${one(CL.enemies[0], 'left')}${one(CL.enemies[1], 'vexa')}${one(CL.enemies[2], 'right')}</div>
     ${o.devTools ? '<div class="er-tools"><button class="er-charge-btn" aria-label="Charge the whole party (test)" title="Charge the party (test)">⚡</button><button class="er-restart-btn" aria-label="Restart fight">↻</button></div>' : ''}
-    <div class="er-lockhint">Tap an enemy to aim every rune at it</div>`;
+    <div class="er-lockhint">Tap an enemy to aim your heroes' powers at her</div>`;
 }
 
 function markup(o: ControllerOptions) {
@@ -527,6 +533,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const hasMoves = () => typeHasMoves(types());
   /** The hero a rune charges, if they're in this fight. */
   const heroOf = (t: Rune) => HEROES.find((h) => h.rune === t);
+  /** Clash: the runes a hero in the party fights with (any other rune hits for `unfieldedAtk`). */
+  const FIELDED = new Set<Rune>(HEROES.map((h) => h.rune));
   function appXY(el: Element): [number, number] {
     const a = app.getBoundingClientRect(),
       b = el.getBoundingClientRect();
@@ -774,7 +782,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
             r,
             c,
             'ruby',
-            spawnCharge(rng, chargedOnBoard(), o.lightningChance, N.lightningMax ?? LIGHTNING.max) ?? undefined,
+            (CL ? null : spawnCharge(rng, chargedOnBoard(), o.lightningChance, N.lightningMax ?? LIGHTNING.max)) ??
+              undefined,
           ),
           startY = (r - w - 1) * s * 1.12 - s * 0.15;
         gsap.set(t.el, { y: startY });
@@ -801,9 +810,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   /* ---------- targets ---------- */
   // Clash: a fallen enemy's column stays its own (open sky) unless a living enemy is locked
   function zone(c: number): Zone {
-    if (S.lock && S.foes[S.lock].alive) return S.lock;
     const z: Zone = c <= 1 ? 'left' : c >= 5 ? 'right' : 'vexa';
+    // Clash: runes always go up their own column (a tap aims only the powers)
     if (CL) return z;
+    if (S.lock && S.foes[S.lock].alive) return S.lock;
     return S.foes[z].alive ? z : 'vexa';
   }
   /** A living enemy: this one, else the centre, else whoever stands (Clash). */
@@ -1000,6 +1010,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     m: number,
     opts: { steel?: boolean; finale?: (zones: Zone[]) => Promise<void> } = {},
   ) {
+    if (CL && !opts.steel) return clashStrike(cells, m);
     const byZone: Partial<Record<Zone, number>> = {};
     // Clash: what the same runes would do with no element, to tell a strong hit from a resisted one
     const evenZone: Partial<Record<Zone, number>> = {};
@@ -1024,11 +1035,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           f = S.foes[z];
         if (f.alive) {
           charge[t] = (charge[t] ?? 0) + 1;
-          byZone[z] = (byZone[z] ?? 0) + runeHit(t, 1, m, f.def!.element, CL).dmg;
-          evenZone[z] = (evenZone[z] ?? 0) + CL.atk[t] * m;
+          byZone[z] = (byZone[z] ?? 0) + runeHit(t, 1, m, f.def!.element, CL, FIELDED.has(t)).dmg;
+          evenZone[z] = (evenZone[z] ?? 0) + (FIELDED.has(t) ? CL.atk[t] : CL.unfieldedAtk) * m;
           f.hits++;
-          if (t === 'ward') armor += CL.wardArmor;
-          else if (t === 'vial') heal += CL.vialHeal;
           dest = foeXY(z);
         } else {
           sky[t] = (sky[t] ?? 0) + 1;
@@ -1167,6 +1176,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
     skullHeal(skulls);
     tone(520, 0.08, 'square', 0.04);
+    if (CL) return clashVolley(groups, m, spawns);
     await Promise.all(
       groups.map((g, gi) =>
         orbGroup(
@@ -1251,7 +1261,6 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       await wait(320);
     } else await wait(80);
     // 3. the light flies to its target
-    if (CL) return clashFlight(g, orb, ox, oy, Math.round(ac2), m * fury, m >= 2 || fury > 1);
     let dest: [number, number], apply: () => void;
     if (strikes(t)) {
       const z = zone(Math.round(ac2));
@@ -1315,88 +1324,131 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     render();
   }
   /**
-   * Clash: the gathered light splits into one spark per rune; they rise up the column one after another and hit the
-   * enemy above it (or fly off into open sky and charge the hero double).
+   * Clash: every matched rune flashes, then flies straight up its own column and hits the first enemy there (or
+   * flies off into open sky); a match of 4 or 5 leaves its cross rune or shard where the swiped rune landed.
    */
-  async function clashFlight(g: Group, orb: Orb, ox: number, oy: number, col: number, m: number, crit: boolean) {
-    const C = COL[g.t],
-      t = g.t,
-      n = g.cells.length,
-      z = zone(col),
-      f = S.foes[z],
-      open = !f.alive,
-      [dx, dy] = open ? skyXY(col) : foeXY(z);
-    orbs.splice(orbs.indexOf(orb), 1);
-    const count = reduce ? 1 : n;
-    const flights = Array.from({ length: count }, (_, i) => {
-      const sp: Orb = {
-        x: ox,
-        y: oy,
-        r: count === 1 ? orb.r : orb.r * 0.6,
-        col: C[i % C.length],
-        seed: Math.random() * 6,
-      };
-      orbs.push(sp);
-      kick();
-      const tx = dx + (count === 1 ? 0 : (i - (count - 1) / 2) * 9),
-        ty = dy + (Math.random() * 16 - 8),
-        cx = ox + (Math.random() * 30 - 15),
-        cy = (oy + ty) / 2,
-        prog = { t: 0 };
-      return tw(prog, {
-        t: 1,
-        duration: 0.35,
-        delay: i * 0.04,
-        ease: 'power2.in',
-        onUpdate: () => {
-          const u = 1 - prog.t;
-          sp.x = u * u * ox + 2 * u * prog.t * cx + prog.t * prog.t * tx;
-          sp.y = u * u * oy + 2 * u * prog.t * cy + prog.t * prog.t * ty;
-          emit({
-            x: sp.x,
-            y: sp.y,
-            vx: Math.random() - 0.5,
-            vy: 0.6 + Math.random() * 0.6,
-            drag: 0.9,
-            decay: 0.06,
-            size: sp.r * (0.4 + Math.random() * 0.5),
-            col: C[rnd(C.length)],
-          });
-        },
-      }).then(() => {
-        orbs.splice(orbs.indexOf(sp), 1);
-        if (!open) sparks(tx, ty, 4);
-      });
-    });
+  async function clashVolley(groups: Group[], m: number, spawns: Spawn[]) {
+    groups.forEach((g) => runLine(g));
+    const cells = [...new Set(groups.flatMap((g) => g.cells))];
+    for (const k of cells) {
+      const el = tile(...rc(k)).el;
+      gsap.fromTo(el, { filter: 'brightness(2.2)' }, { filter: 'brightness(1)', duration: 0.16 });
+    }
+    await wait(140);
+    await clashStrike(cells, m);
+    removeCells(cells);
+    for (const sp of spawns) {
+      const [r, c] = rc(sp.at);
+      grid[r][c] = makeTile(sp.rune, r, c, sp.rune, sp.charge);
+      gsap.from(tile(r, c).el, { scale: 0, rotation: -180, duration: 0.4, ease: 'back.out(2)' });
+      forgeFx(r, c, sp.charge === 'shard');
+      tone(sp.charge === 'shard' ? 880 : 660, 0.25, 'triangle', 0.08, 1.4);
+    }
+    if (spawns.length) await wait(260);
+    render();
+  }
+  /**
+   * Clash: these runes fly straight up their columns, one after another, and land on the enemy above (or fly off
+   * into open sky: no hit, double charge). The damage shows once per enemy, as the last one lands.
+   */
+  async function clashStrike(cells: number[], m: number) {
+    const C2 = CL!,
+      dmg: Partial<Record<Zone, number>> = {},
+      even: Partial<Record<Zone, number>> = {},
+      tiles: Partial<Record<Zone, number>> = {},
+      charge: Partial<Record<Rune, number>> = {},
+      sky: Partial<Record<Rune, number>> = {},
+      flights: Promise<void>[] = [];
+    let skulls = 0;
+    // bottom rows first, left to right, as a volley
+    const order = [...cells].sort((a, b) => rc(b)[0] - rc(a)[0] || rc(a)[1] - rc(b)[1]);
+    for (const k of order) {
+      const [r, c] = rc(k),
+        t = type(r, c);
+      if (!t || isDie(t)) continue;
+      const el = tile(r, c).el,
+        [x, y] = cellXY(r, c);
+      if (t === 'skull') {
+        gsap.to(el, { scale: 1.4, opacity: 0, duration: 0.25 });
+        skulls++;
+        continue;
+      }
+      const z = zone(c),
+        f = S.foes[z],
+        open = !f.alive;
+      let tx: number, ty: number;
+      if (open) [tx, ty] = skyXY(c);
+      else {
+        tx = x;
+        ty = foeXY(z)[1] + (Math.random() * 24 - 12);
+        const fielded = FIELDED.has(t);
+        dmg[z] = (dmg[z] ?? 0) + runeHit(t, 1, m, f.def!.element, C2, fielded).dmg;
+        even[z] = (even[z] ?? 0) + (fielded ? C2.atk[t] : C2.unfieldedAtk) * m;
+        tiles[z] = (tiles[z] ?? 0) + 1;
+      }
+      if (open) sky[t] = (sky[t] ?? 0) + 1;
+      else charge[t] = (charge[t] ?? 0) + 1;
+      breakFx(t, x, y, 0.6);
+      el.style.opacity = '0';
+      const p = document.createElement('img');
+      p.className = 'er-proj';
+      p.src = IMG[t];
+      fx.appendChild(p);
+      gsap.set(p, { x, y, scale: 0.9 });
+      const tc = COL[t],
+        i = flights.length;
+      flights.push(
+        tw(p, {
+          x: tx,
+          y: ty,
+          scale: 0.55,
+          duration: 0.26 + (y - ty) / 2600,
+          delay: i * 0.028,
+          ease: 'power2.in',
+          onUpdate: () =>
+            emit({
+              x: num(gsap.getProperty(p, 'x')),
+              y: num(gsap.getProperty(p, 'y')),
+              vx: Math.random() - 0.5,
+              vy: 0.8 + Math.random() * 0.6,
+              drag: 0.9,
+              decay: 0.07,
+              size: 2 + Math.random() * 3,
+              col: tc[rnd(tc.length)],
+            }),
+        }).then(() => {
+          p.remove();
+          if (open) ring(tx, ty, tc[0], 2, 5);
+          else {
+            impactFx(t, tx, ty, 0.7);
+            const b = pods[z].querySelector('.er-ce-body');
+            if (b) gsap.fromTo(b, { x: 3 }, { x: 0, duration: 0.18, ease: 'power1.out' });
+            tone(700 + rnd(300), 0.04, 'square', 0.025);
+          }
+        }),
+      );
+    }
     await Promise.all(flights);
-    if (open) {
-      addCharge(t, n, CL!.openSkyCharge);
-      ring(dx, dy, C[0], 3, 8);
-      float('Open sky', 'sky', dx, dy + 30);
+    for (const z of Object.keys(dmg) as Zone[]) {
+      const d = dmg[z]!,
+        e = even[z]!;
+      S.foes[z].hits += tiles[z]!;
+      hitEnemy(z, d, m >= 1.2 ? 'crit' : 'dmg', d > e * 1.2 ? 'strong' : d < e * 0.8 ? 'weak' : undefined);
+    }
+    for (const t of Object.keys(charge) as Rune[]) {
+      addCharge(t, charge[t]!);
+      glowCards(t, false);
+    }
+    for (const t of Object.keys(sky) as Rune[]) {
+      addCharge(t, sky[t]!, C2.openSkyCharge);
       glowCards(t, true);
-      render();
-      return;
     }
-    const h = runeHit(t, n, m, f.def!.element, CL!);
-    f.hits++;
-    addCharge(t, n);
-    glowCards(t, false);
-    hitEnemy(z, h.dmg, crit ? 'crit' : 'dmg', h.affinity === 'even' ? undefined : h.affinity);
-    if (t === 'ember' && f.alive) f.burn++;
-    impactFx(t, dx, dy, h.affinity === 'strong' ? 2 : 1.4);
-    ring(dx, dy, C[0], 3, h.affinity === 'strong' ? 12 : 8);
-    if (h.affinity === 'strong' && !reduce)
-      gsap.fromTo(app, { x: -4 }, { x: 0, duration: 0.3, ease: 'elastic.out(1,.3)' });
-    const [hx, hy] = appXY(heroBar);
-    if (t === 'ward') {
-      const before = S.armor;
-      S.armor = Math.min(N.armorCap, S.armor + CL!.wardArmor * n);
-      if (S.armor > before) float('+' + (S.armor - before) + ' armor', 'armor', hx + 40, hy - 16);
-    } else if (t === 'vial') {
-      const real = Math.min(CL!.vialHeal * n, S.maxHp - S.hp);
-      S.hp += real;
-      float('+' + CL!.vialHeal * n, 'heal', hx, hy - 16);
+    if (Object.keys(sky).length) {
+      const c = rc(order.find((k) => !S.foes[zone(rc(k)[1])].alive)!)[1];
+      const [sx, sy] = skyXY(c);
+      float('Open sky', 'sky', sx, sy + 30);
     }
+    skullHeal(skulls);
     render();
   }
   /** Clash: the cards a rune charges light up, sparks of its colour rising off them (more for open sky). */
@@ -1441,6 +1493,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
    * Lightning going off: the first blasts, then every charged rune they catch (a lightning die is only set off by a
    * tap). Returns the blasts in order and the cells they break, less `spared` (the match's own runes).
    */
+  /** The rune each blast went off from (its tile may be gone by the time its light is drawn). */
+  const blastRunes = new Map<number, Rune>();
   function chainBlasts(first: [number, Charge][], spared: Set<number>) {
     const fired = new Set<number>(),
       blasts: [number, Charge][] = [],
@@ -1451,8 +1505,11 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       if (fired.has(k)) continue;
       fired.add(k);
       blasts.push([k, ch]);
-      const [r, c] = rc(k);
-      for (const b of blastCells(ch, r, c)) {
+      const [r, c] = rc(k),
+        here = grid[r][c]?.type;
+      if (isRune(here)) blastRunes.set(k, here);
+      const cells = ch === 'shard' && isRune(here) ? shardCells(types(), here, k) : blastCells(ch, r, c);
+      for (const b of cells) {
         if (b === k) continue;
         if (!spared.has(b)) hitCells.add(b);
         const bt = grid[rc(b)[0]][rc(b)[1]];
@@ -1474,6 +1531,16 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         spawns: Spawn[] = [];
       for (const g of groups) {
         g.cells.forEach((k) => clear.add(k));
+        if (CL) {
+          const ch = noForge ? null : clashForge(g);
+          if (ch)
+            spawns.push({
+              at: origins?.find((k) => g.cells.includes(k)) ?? g.longest[Math.floor(g.longest.length / 2)],
+              rune: g.t,
+              charge: ch,
+            });
+          continue;
+        }
         const made = noForge ? null : forgeFor(g);
         if (made) {
           const at = origins?.find((k) => g.cells.includes(k)) ?? g.longest[Math.floor(g.longest.length / 2)];
@@ -1577,7 +1644,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       const f = S.foes[k];
       if (!f.alive || S.over) continue;
       if (f.mana >= 100) await special(k);
-      else await strikeParty(k);
+      else if (--f.cd <= 0) {
+        await strikeParty(k);
+        f.cd = f.every;
+      }
       render();
       if (checkEnd()) return;
     }
@@ -1847,6 +1917,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       const [r, c] = rc(k);
       if (ch === 'bolt') beam(c, r);
       else if (ch === 'row') rowBeam(r, c);
+      else if (ch === 'plus') crossBlast(r, c);
+      else if (ch === 'shard') shardBlast(r, c);
       else storm(r, c);
     }
     shake();
@@ -1895,6 +1967,54 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
   }
   /** The storm: arcs crackle out from the rune to every cell around it, with a shockwave. */
+  /** Clash's cross rune: a burst of its colour through itself and its four neighbours. */
+  function crossBlast(r: number, c: number) {
+    const [x, y] = cellXY(r, c),
+      t = blastRunes.get(key(r, c)) ?? 'ruby',
+      C = COL[t];
+    wash(x - s * 1.5, y - s / 2, s * 3, s, 0.04);
+    wash(x - s / 2, y - s * 1.5, s, s * 3, 0.04);
+    ring(x, y, 'rgba(255,255,255,1)', 4, s * 0.3);
+    emit({ x, y, size: s * 1.2, decay: 0.07, col: C[0] });
+    for (const [dr, dc] of [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ]) {
+      const [tx, ty] = cellXY(r + dr, c + dc);
+      for (let i = 0; i < 10; i++)
+        emit({
+          x,
+          y,
+          vx: ((tx - x) / s) * (3 + Math.random() * 3),
+          vy: ((ty - y) / s) * (3 + Math.random() * 3),
+          drag: 0.88,
+          decay: 0.05,
+          size: 3 + Math.random() * 3,
+          col: C[i % C.length],
+        });
+    }
+    sparks(x, y, 20);
+  }
+  /** Clash's shard: it flares, then light leaps to every rune of its kind. */
+  function shardBlast(r: number, c: number) {
+    const [x, y] = cellXY(r, c),
+      t = blastRunes.get(key(r, c)) ?? 'ruby',
+      C = COL[t];
+    ring(x, y, 'rgba(255,240,200,1)', 5, s * 0.4);
+    emit({ x, y, size: s * 1.6, decay: 0.06, col: C[0] });
+    let i = 0;
+    for (const k of shardCells(types(), t, key(r, c))) {
+      if (k === key(r, c)) continue;
+      const [tx, ty] = cellXY(...rc(k));
+      later(() => {
+        bolt(x, y, tx, ty, { w: 2.6, jag: 0.12, forks: 0, decay: 0.06 });
+        ring(tx, ty, C[0], 2.5, s * 0.25);
+      }, i++ * 30);
+    }
+    sparks(x, y, 30);
+  }
   function storm(r: number, c: number) {
     const [x, y] = cellXY(r, c),
       r0 = Math.max(0, r - 1),
@@ -2837,7 +2957,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       if (!reduce) gsap.fromTo(app, { y: -6 }, { y: 0, duration: 0.45, ease: 'elastic.out(1,.3)' });
     }
     float(
-      gold ? 'Golden d20' : 'd10 forged',
+      CL ? (gold ? 'Shard' : 'Cross rune') : gold ? 'Golden d20' : 'd10 forged',
       gold ? 'crit' : 'armor',
       Math.min(Math.max(x, 130), app.clientWidth - 130),
       y - s * 0.6,
@@ -2912,11 +3032,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         }).then(() => {
           ring(fx2, fy2, 'rgba(170,215,255,1)', 4, 10);
           impactFx('ward', fx2, fy2, 2);
-          if (CL) S.foes[k].mana = Math.round(S.foes[k].mana * (1 - CL.wallDrain));
-          else S.foes[k].cd += 1;
+          S.foes[k].cd += 1;
           render();
           const badge = CL
-            ? pods[k].querySelector('.er-ce-mana')
+            ? pods[k].querySelector('.er-ce-cd')
             : k === 'vexa'
               ? $('.er-vexa-cd')
               : pods[k].querySelector('.er-cd');
@@ -2925,8 +3044,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         });
       }),
     );
-    if (CL) banner('Foes drained', `Every enemy loses ${Math.round(CL.wallDrain * 100)}% of its charge`);
-    else banner('Foes stalled', 'Every foe waits one more turn');
+    banner('Foes stalled', 'Every foe waits one more turn');
     await wait(900);
     wall.fade = true;
   }
@@ -3031,7 +3149,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     for (let i = 0; i < N.volley; i++) {
       const live = ZONES.filter((k) => S.foes[k].alive);
       if (!live.length || S.over) break;
-      const k = live[rand(live.length)],
+      const k = CL && S.lock && S.foes[S.lock].alive ? S.lock : live[rand(live.length)],
         [tx, ty] = foeXY(k),
         big = i === N.volley - 1;
       const a: Arrow = {
@@ -3211,8 +3329,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       if (S.charge[id] >= 100) void power(id);
       else {
         const h = HEROES.find((x) => x.id === id)!;
-        const text = CL && h.id === 'garran' ? `+${N.wallArmor} armor, every enemy loses charge` : h.text;
-        banner(esc(h.power), esc(text) + ` · charges from ${h.rune === 'ward' ? 'shield' : h.rune} runes`);
+        banner(esc(h.power), esc(h.text) + ` · charges from ${h.rune === 'ward' ? 'shield' : h.rune} runes`);
       }
     }),
   );
@@ -3250,6 +3367,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       bb.hidden = !f.burn || !f.alive;
       bb.textContent = `Burning ${f.burn}`;
       p.querySelector<HTMLElement>('.er-ce-rage')!.hidden = !f.enraged || !f.alive;
+      const cd = p.querySelector<HTMLElement>('.er-ce-cd')!;
+      cd.textContent = String(Math.max(1, f.cd));
+      cd.classList.toggle('er-soon', f.cd <= 1);
       p.classList.toggle('er-broken', !f.alive);
       p.classList.toggle('er-locked', S.lock === k);
     }
@@ -3390,12 +3510,12 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const charges = HEROES.map((h) => `${esc(h.name)} from ${RUNE_PLURAL[h.rune]}`);
     overlay.innerHTML = `<div class="er-card er-clash-intro"><h1>${esc(o.introTitle)}</h1><p class="er-sub">${esc(o.introSub)}</p>
     <ul>
-      <li><img src="${IMG.blade}" alt=""><span>Swipe to match 3 or more. Every rune flies up its column and strikes the enemy above it. Tap an enemy to aim every rune at it.</span></li>
+      <li><img src="${IMG.blade}" alt=""><span>Swipe to match 3 or more. Every rune flies straight up its column and hits the enemy above it, for its hero's attack (1 if no hero of that rune fights). Each combo adds 10%.</span></li>
       <li><div class="er-cycle">${ring}</div><span>Each rune beats the next: a strong hit does double, a resisted one half. The rune on each enemy's card is her element.</span></li>
-      <li><img src="${IMG.vial}" alt=""><span>Shields also add armor and vials heal a little. Once an enemy falls, matches in her columns are open sky: no hit, but double charge.</span></li>
-      <li><img class="er-face-mini" src="${esc(HEROES[HEROES.length - 1].face)}" alt=""><span>Heroes charge from their rune (${charges.join(', ')}), rubies charge everyone. Tap a full portrait for the power.</span></li>
-      <li><div class="er-mini er-mini-stone">!</div><span>Every enemy hits the party each turn. Her bar fills from the matches that hit her; full, she fires her special.</span></li>
-      <li><div class="er-mini er-mini-zap">⚡</div><span>Match 4 for a lightning die, match 5 for the golden d20.</span></li>
+      <li><img src="${IMG.vial}" alt=""><span>Runes only attack: healing and armor come from the heroes' powers. Once an enemy falls, runes in her columns fly into open sky: no hit, double charge.</span></li>
+      <li><img class="er-face-mini" src="${esc(HEROES[HEROES.length - 1].face)}" alt=""><span>Heroes charge from their rune (${charges.join(', ')}), rubies charge everyone. Tap an enemy to aim the powers, then a full portrait.</span></li>
+      <li><div class="er-mini er-mini-stone">!</div><span>The number on each enemy is turns until she attacks. Her bar fills from the runes that hit her; full, she fires her special.</span></li>
+      <li><div class="er-mini er-mini-zap">✚</div><span>Match 4 in a line for a cross rune (it clears its neighbours), 5 for a shard (it clears every rune of its kind). Match them to set them off.</span></li>
     </ul>
     <button class="er-btn er-go-btn">Fight</button></div>`;
     overlay.querySelector<HTMLElement>('.er-go-btn')!.addEventListener('click', () => {
@@ -3446,10 +3566,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const f = freshFoe({
       name: e.name,
       hp: e.hp,
-      every: 1,
+      every: e.every,
       dmg: e.atk,
       curse: 0,
-      rageEvery: 1,
+      rageEvery: e.every,
       rageDmg: e.rageAtk ?? e.atk,
       rageCurse: 0,
     });
@@ -3633,7 +3753,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       rollDie,
       power,
       place(r, c, what) {
-        if (what === 'bolt' || what === 'row' || what === 'storm') return charge(r, c, what);
+        if (what === 'bolt' || what === 'row' || what === 'storm' || what === 'plus' || what === 'shard')
+          return charge(r, c, what);
         const t = tile(r, c);
         t.el.remove();
         grid[r][c] = isRune(what)

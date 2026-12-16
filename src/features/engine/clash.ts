@@ -1,4 +1,5 @@
-import type { Rune } from './board';
+import type { Group, Rune, TypeGrid } from './board';
+import { COLS, ROWS, key } from './board';
 import { DIFFICULTY, rulesFor, type Difficulty, type Rules } from './rules';
 
 /*
@@ -6,11 +7,16 @@ import { DIFFICULTY, rulesFor, type Difficulty, type Rules } from './rules';
   make 3 enemies instead of one"; plan approved the same day). A second fight mode beside the approved Vexa fight:
   three enemies stand over the board, every rune attacks the enemy above its column, and the runes carry elements.
   - The five runes form a cycle, each beating the next: blade > vial > ember > ruby > ward > blade.
-  - A rune hits for its attack x group size, x2 on the element it beats, x0.5 on the one that beats it.
-  - Ward and vial runes attack too, and keep half their old effect (+1 armor, +1 HP a rune).
-  - A group in a fallen enemy's column hits nothing (open sky) and charges its hero x2.
-  - Each enemy hits the party every turn, and its charge bar fills from the matches that hit it plus a trickle;
-    full, it fires its special instead and empties.
+  - Board rules as in that game (2026-12-16, Hadar: "I want to make the rules and animations identical to Empires &
+    Puzzles in the gameplay board mechanics"):
+  - Every rune only attacks (no healing or armor from wards and vials). Each matched rune flies up its own column
+    and hits the first enemy there: its hero's attack, x2 on the element it beats, x0.5 on the one that beats it,
+    1 when no hero of that rune fights. Each cascade adds +10%.
+  - A rune in a fallen enemy's column hits nothing (open sky) and charges its hero x2.
+  - A straight 4 leaves a cross rune (clears itself and its four neighbours), a 5 (or an L / T of five) a shard
+    (clears every rune of its kind); both go off when matched.
+  - Each enemy attacks on its own countdown; its charge bar fills from the runes that hit it plus a trickle, and
+    full, it fires its special on the next enemy turn.
   Everything here is pure; the controller decides with the seeded RNG before anything animates.
 */
 
@@ -51,8 +57,9 @@ export interface EnemyDef {
   title?: string;
   element: Rune;
   hp: number;
-  /** The basic attack, every turn. */
+  /** The basic attack, every `every` turns. */
   atk: number;
+  every: number;
   /** Under half health the basic attack becomes this (enraged). Unset: no enrage. */
   rageAtk?: number;
   special: SpecialDef;
@@ -66,66 +73,67 @@ export interface EnemyDef {
 export interface ClashRules {
   /** Left (columns 0-1), centre (2-4), right (5-6). */
   enemies: [EnemyDef, EnemyDef, EnemyDef];
-  /** Attack per rune. */
+  /** Attack per rune, from the hero who fights with it; a rune with no hero of its kind in the party hits for
+   * `unfieldedAtk` (rubies have no hero). */
   atk: Record<Rune, number>;
+  unfieldedAtk: number;
+  /** Each cascade after the first adds this share. */
+  comboStep: number;
   /** Runes to fill the hero who charges from this rune (rubies charge everyone `rubyCharge`). */
   pace: Record<Exclude<Rune, 'ruby'>, number>;
   rubyCharge: number;
   strongMult: number;
   weakMult: number;
-  /** Armor and health each ward or vial rune adds besides its hit. */
-  wardArmor: number;
-  vialHeal: number;
-  /** Charge an enemy gains from each match that hits it, and every turn, in percent. */
-  chargePerHit: number;
+  /** Charge an enemy gains from each rune that hits it, and every turn, in percent. */
+  chargePerTile: number;
   chargeTrickle: number;
   /** A hero's charge from a match in an open-sky column is multiplied by this. */
   openSkyCharge: number;
-  /** Shield Wall takes this share of every enemy's charge. */
-  wallDrain: number;
 }
 
 /** The demo's line-up: three enemies over the board, numbers from the plan (to tune in play). */
 export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
   {
-    name: 'The Drowned',
+    name: 'Drowned',
     title: 'Ghoul of the Black Fen',
     element: 'vial',
-    hp: 360,
-    atk: 4,
+    hp: 420,
+    atk: 9,
+    every: 2,
     special: { name: 'Undertow', text: '14 damage, 2 runes to skulls', dmg: 14, curse: 2 },
   },
   {
     name: 'Vexa',
     title: 'Mistress of the Red Hall',
     element: 'ruby',
-    hp: 560,
-    atk: 5,
-    rageAtk: 7,
+    hp: 640,
+    atk: 14,
+    every: 3,
+    rageAtk: 18,
     special: { name: 'Soul Lash', text: '24 damage', dmg: 24 },
   },
   {
     name: 'Edda',
     title: 'Huntress of the Pines',
     element: 'ward',
-    hp: 360,
-    atk: 4,
+    hp: 420,
+    atk: 8,
+    every: 2,
     special: { name: 'Hex', text: '3 runes to skulls, +15% charge to her allies', curse: 3, allyCharge: 15 },
   },
 ];
 
 export const CLASH_DEFAULTS: Omit<ClashRules, 'enemies'> = {
-  atk: { blade: 10, ember: 9, ward: 6, vial: 6, ruby: 5 },
+  atk: { blade: 10, ember: 9, ward: 6, vial: 6, ruby: 1 },
+  unfieldedAtk: 1,
+  comboStep: 0.1,
   pace: { blade: 10, ember: 10, ward: 8, vial: 12 },
   rubyCharge: 4,
   strongMult: 2,
   weakMult: 0.5,
-  wardArmor: 1,
-  vialHeal: 1,
-  chargePerHit: 8,
-  chargeTrickle: 5,
+  chargePerTile: 6,
+  chargeTrickle: 3,
   openSkyCharge: 2,
-  wallDrain: 0.3,
 };
 
 export interface ClashOptions {
@@ -149,7 +157,7 @@ export function clashRulesFor(opts: ClashOptions = {}): Rules {
     special: { ...e.special, dmg: dmg(e.special.dmg) },
   })) as ClashRules['enemies'];
   const base = rulesFor({ wards: true, difficulty: opts.difficulty, enemyName: enemies[1].name });
-  return { ...base, clash: { ...CLASH_DEFAULTS, enemies } };
+  return { ...base, comboStep: CLASH_DEFAULTS.comboStep, clash: { ...CLASH_DEFAULTS, enemies } };
 }
 
 /** What a matched group does to the enemy it hits. */
@@ -158,20 +166,38 @@ export interface RuneHit {
   affinity: Affinity;
 }
 
-/** A group of `n` runes hitting an enemy of `element`, at combo multiplier `m`. */
-export function runeHit(rune: Rune, n: number, m: number, element: Rune, C: ClashRules): RuneHit {
+/**
+ * `n` runes hitting an enemy of `element`, at combo multiplier `m`; `fielded` is whether a hero of this rune fights
+ * (else each rune hits for `unfieldedAtk`).
+ */
+export function runeHit(rune: Rune, n: number, m: number, element: Rune, C: ClashRules, fielded = true): RuneHit {
   const a = affinity(rune, element);
   const k = a === 'strong' ? C.strongMult : a === 'weak' ? C.weakMult : 1;
-  return { dmg: Math.max(1, Math.round(C.atk[rune] * n * m * k)), affinity: a };
+  const atk = fielded ? C.atk[rune] : C.unfieldedAtk;
+  return { dmg: Math.max(1, Math.round(atk * n * m * k)), affinity: a };
+}
+
+/** What a match leaves behind in Clash: a straight 4 a cross rune, a 5 (or an L / T of five) a shard. */
+export function clashForge(group: Group): 'plus' | 'shard' | null {
+  if (group.maxRun >= 5 || group.cells.length >= 5) return 'shard';
+  if (group.maxRun >= 4) return 'plus';
+  return null;
+}
+
+/** The cells a shard clears: every rune of its kind on the board (its own cell included). */
+export function shardCells(g: TypeGrid, rune: Rune, at: number): number[] {
+  const out = new Set<number>([at]);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] === rune) out.add(key(r, c));
+  return [...out];
 }
 
 /** Charge (percent) a hero gains per rune of its own kind; rubies give `rubyCharge` to everyone. */
 export const chargePerRune = (rune: Rune, C: ClashRules): number =>
   rune === 'ruby' ? C.rubyCharge : 100 / C.pace[rune];
 
-/** An enemy's charge after its turn: what it had, the matches that hit it and the trickle. */
-export function chargeAfterTurn(charge: number, hits: number, C: ClashRules): number {
-  return Math.min(100, charge + hits * C.chargePerHit + C.chargeTrickle);
+/** An enemy's charge after the player's move: what it had, the runes that hit it and the trickle. */
+export function chargeAfterTurn(charge: number, tiles: number, C: ClashRules): number {
+  return Math.min(100, charge + tiles * C.chargePerTile + C.chargeTrickle);
 }
 
 /** The enemy's basic attack now: enraged under half health when it has a rage attack. */

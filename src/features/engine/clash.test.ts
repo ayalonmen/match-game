@@ -5,6 +5,14 @@ import {
   RUNES,
   affinity,
   basicAttack,
+  blastCells,
+  clashForge,
+  findGroups,
+  key,
+  shardCells,
+  COLS,
+  ROWS,
+  type TypeGrid,
   beatenBy,
   beats,
   chargeAfterTurn,
@@ -49,6 +57,40 @@ describe('clash rune hits', () => {
   });
 });
 
+describe('clash board rules', () => {
+  it('a rune with no hero of its kind in the party hits for 1', () => {
+    expect(runeHit('blade', 3, 1, 'ember', C, false).dmg).toBe(3);
+    expect(runeHit('ruby', 1, 1, 'ember', C).dmg).toBe(1);
+  });
+  it('each cascade adds 10%', () => {
+    expect(clashRulesFor().comboStep).toBe(0.1);
+  });
+  const board = (): TypeGrid =>
+    Array.from({ length: ROWS }, (_, r) =>
+      Array.from({ length: COLS }, (_, c) => (['ward', 'vial'] as const)[(r + c) % 2]),
+    );
+  it('a straight 4 leaves a cross rune, a 5 or an L of five a shard, a 3 nothing', () => {
+    const g = board();
+    g[0][0] = g[0][1] = g[0][2] = 'blade';
+    g[2][0] = g[2][1] = g[2][2] = g[2][3] = 'ember';
+    g[5][0] = g[5][1] = g[5][2] = g[5][3] = g[5][4] = 'ruby';
+    const made = Object.fromEntries(findGroups(g).map((x) => [x.t, clashForge(x)]));
+    expect(made).toEqual({ blade: null, ember: 'plus', ruby: 'shard' });
+    const l = board();
+    l[0][4] = l[1][4] = l[2][4] = l[2][5] = l[2][6] = 'blade';
+    expect(findGroups(l).map(clashForge)).toEqual(['shard']);
+  });
+  it('a cross rune clears itself and its four neighbours; a shard every rune of its kind', () => {
+    expect(blastCells('plus', 2, 3).sort((a, b) => a - b)).toEqual(
+      [key(1, 3), key(2, 2), key(2, 3), key(2, 4), key(3, 3)].sort((a, b) => a - b),
+    );
+    expect(blastCells('plus', 0, 0)).toHaveLength(3);
+    const g = board();
+    g[1][1] = g[4][6] = 'ruby';
+    expect(shardCells(g, 'ruby', key(1, 1)).sort((a, b) => a - b)).toEqual([key(1, 1), key(4, 6)]);
+  });
+});
+
 describe('clash charge', () => {
   it('heroes fill at their pace; rubies give everyone a little', () => {
     expect(chargePerRune('blade', C)).toBe(10);
@@ -57,8 +99,8 @@ describe('clash charge', () => {
     expect(chargePerRune('ruby', C)).toBe(4);
   });
   it('an enemy charges from hits and a trickle, capped at full', () => {
-    expect(chargeAfterTurn(0, 0, C)).toBe(5);
-    expect(chargeAfterTurn(20, 3, C)).toBe(20 + 3 * C.chargePerHit + C.chargeTrickle);
+    expect(chargeAfterTurn(0, 0, C)).toBe(C.chargeTrickle);
+    expect(chargeAfterTurn(20, 3, C)).toBe(20 + 3 * C.chargePerTile + C.chargeTrickle);
     expect(chargeAfterTurn(90, 2, C)).toBe(100);
   });
   it('the centre enemy enrages under half health', () => {
@@ -76,9 +118,9 @@ describe('clash rules', () => {
     const N = clashRulesFor(),
       V = rulesFor();
     expect(N.heroHp).toBe(V.heroHp);
-    expect(N.comboStep).toBe(V.comboStep);
+    expect(V.comboStep).toBe(0.25);
     expect(N.volleyDmg).toBe(V.volleyDmg);
-    expect(N.clash!.enemies.map((e) => e.name)).toEqual(['The Drowned', 'Vexa', 'Edda']);
+    expect(N.clash!.enemies.map((e) => e.name)).toEqual(['Drowned', 'Vexa', 'Edda']);
     expect(V.clash).toBeUndefined();
   });
   it('difficulty scales the enemies', () => {
