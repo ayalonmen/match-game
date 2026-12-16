@@ -106,18 +106,18 @@ export interface ClashRules {
 /** The demo's line-up: three enemies over the board (30% weaker since 2026-12-16, Hadar's ask). */
 export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
   {
-    name: 'Prowler',
-    title: 'Ember Prowler',
-    element: 'ember',
-    hp: 294,
-    atk: 6,
-    every: 2,
-    special: { name: 'Cinder Pounce', text: '10 damage, 2 runes to skulls', dmg: 10, curse: 2 },
-  },
-  {
     name: 'Skirmisher',
     title: 'Dusk Skirmisher',
     element: 'ruby',
+    hp: 294,
+    atk: 6,
+    every: 2,
+    special: { name: 'Dusk Pounce', text: '10 damage, 2 runes to skulls', dmg: 10, curse: 2 },
+  },
+  {
+    name: 'Duelist',
+    title: 'Velvet Duelist',
+    element: 'blade',
     hp: 448,
     atk: 10,
     every: 3,

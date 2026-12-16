@@ -3,8 +3,8 @@ import eddaImg from './assets/edda.webp';
 import eddaHurtImg from './assets/edda-angry.webp';
 import ghoulImg from './assets/drowned-ghoul.webp';
 import ghoulArt from './assets/drowned-ghoul-art.webp';
-import prowlerSheet from './assets/ember-prowler.webp';
 import skirmisherSheet from './assets/dusk-skirmisher.webp';
+import duelistSheet from './assets/velvet-duelist.webp';
 import percherSheet from './assets/ash-percher.webp';
 
 // The demo page: the solo fight (?wards for the Ash and Hex wards), ?difficulty=easy|normal|hard|brutal, ?seed=123, ?card for the enemy
@@ -16,10 +16,10 @@ const figure = !q.has('painting');
 const edda = q.has('edda');
 const clash = q.has('clash');
 // Clash's line-up with the demo's art (2026-12-16, Hadar's sprite sheets): each one idles on a 6 x 4 sheet of frames
-const [prowler, skirmisher, percher] = CLASH_ENEMIES;
+const [skirmisher, duelist, percher] = CLASH_ENEMIES;
 const clashEnemies: [EnemyDef, EnemyDef, EnemyDef] = [
-  { ...prowler, sprite: { src: prowlerSheet, cols: 6, rows: 4, aspect: 360 / 295 } },
   { ...skirmisher, sprite: { src: skirmisherSheet, cols: 6, rows: 4, aspect: 480 / 371 } },
+  { ...duelist, sprite: { src: duelistSheet, cols: 6, rows: 4, aspect: 480 / 348 } },
   { ...percher, sprite: { src: percherSheet, cols: 6, rows: 4, aspect: 1 } },
 ];
 

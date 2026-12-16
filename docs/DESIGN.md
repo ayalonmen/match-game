@@ -77,8 +77,8 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   for 7x6.
 - Three enemies stand over the board: left over columns 0-1, centre over 2-4, right over 5-6. Each has an element (a
   rune), health, a basic attack on her own countdown (the crimson seal on her card), a charge bar and a special. The
-  demo (`?clash`) fields the Ember Prowler (ember, 294 HP, 6 every 2 turns, Cinder Pounce: 10 and 2 skulls), the Dusk
-  Skirmisher (ruby, 448 HP, 10 every 3 turns, 13 enraged under half, Soul Lash: 17) and the Ash Percher (ward, 294 HP, 6
+  demo (`?clash`) fields the Dusk Skirmisher (ruby, 294 HP, 6 every 2 turns, Dusk Pounce: 10 and 2 skulls), the Velvet
+  Duelist (blade, 448 HP, 10 every 3 turns, 13 enraged under half, Soul Lash: 17) and the Ash Percher (ward, 294 HP, 6
   every 2 turns, Hex: 3 skulls and +15% charge to her allies). The party has 182 HP in Clash (2026-12-16, Hadar: "make
   the enemies 30% weaker and me 30% more HP"; enemy health and damage x0.7, party x1.3). A host passes its own as
   `enemies` (`EnemyDef`: an animated `sprite` sheet, a `figure` cutout, or a `portrait` painting shown in a gold arch).
@@ -86,7 +86,9 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   center one bigger"): Hadar's three idle sheets (6 x 4 frames each, keyed off green, trimmed) play at 12 frames a
   second, stepped by CSS (`.er-ce-sprite`; a still first frame under reduced motion). As in the Empires & Puzzles
   screenshot, each stands on her stone base with her card under it: the two sides stand back and higher, the centre
-  one forward, lower and bigger, in front of them. The left enemy changed from vial to ember to match her art.
+  one forward, lower and bigger, in front of them. Later the same day Hadar moved the Skirmisher to the left, put the
+  Velvet Duelist in the centre, and asked that each fit her own columns ("left and right side is two columns size, the
+  one in the middle is 3 columns wide"); the left enemy is ruby and the centre one blade to match their art.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
