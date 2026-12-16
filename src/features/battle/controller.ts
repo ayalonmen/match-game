@@ -35,6 +35,7 @@ import {
   basicAttack,
   affinity,
   attackOnHero,
+  specialTargets,
   FACTION,
   FACTION_NAME,
   beatenBy,
@@ -1794,9 +1795,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     await tw(body, { scale: 0.97, y: 4, duration: 0.14, ease: 'power1.out' });
     await tw(body, { scale: 1.1, y: -6, duration: 0.16, ease: 'power3.in' });
     gsap.to(body, { scale: 1, y: 0, duration: 0.35, ease: 'power2.out' });
-    clawFx(k);
-    onHero(k, basicAttack(f.def!, f.hp, f.max));
-    await wait(320);
+    const h = pickHero(k);
+    await foeShot(k, h.id);
+    onHero(k, basicAttack(f.def!, f.hp, f.max), h);
+    await wait(260);
   }
   /** Clash: a hero falls: her card greys, her power and charge are gone, and her runes hit for 1. */
   function heroFalls(id: HeroId) {
@@ -1823,6 +1825,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const r = attackOnHero(dmg, S.foes[k].def!.element, h.rune, CL!),
       card = root.querySelector<HTMLElement>(`.er-hc[data-h=${h.id}]`)!;
     const [x, y] = appXY(card);
+    cardSlash(k, card);
+    hitFlash(x, y - 10, r.affinity === 'strong');
     gsap.fromTo(
       card,
       { y: -10, filter: 'brightness(2.2) sepia(1) hue-rotate(-30deg)' },
@@ -1832,13 +1836,64 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     else if (r.affinity === 'weak') float('Weak', 'tag-weak', x, y - 44);
     hurt(r.dmg, h.id);
   }
-  /** A slash of the enemy's colour across the party bar. */
-  function clawFx(k: Zone) {
-    const [x0] = foeXY(k),
-      [hx, hy] = appXY(heroBar),
-      C = COL[S.foes[k].def!.element];
-    void slash(hx - 90 + (x0 - hx) * 0.2, hy - 26, hx + 90 + (x0 - hx) * 0.2, hy + 14, 1, 0.14, 0.6, C[0], true);
+  /** Clash: a claw slash of the enemy's colour across one hero's card. */
+  function cardSlash(k: Zone, card: HTMLElement) {
+    const b = card.getBoundingClientRect(),
+      a = app.getBoundingClientRect(),
+      C = COL[S.foes[k].def!.element],
+      flip = Math.random() < 0.5 ? 1 : -1;
+    const x = b.left - a.left,
+      y = b.top - a.top;
+    void slash(
+      x + b.width * (flip > 0 ? 0.05 : 0.95),
+      y + b.height * 0.15,
+      x + b.width * (flip > 0 ? 0.95 : 0.05),
+      y + b.height * 0.7,
+      flip * 0.6,
+      0.12,
+      0.5,
+      C[0],
+      true,
+    );
   }
+  /**
+   * Clash: the enemy's attack flies at a hero: her faction rune, glowing, with a coloured trail, from her body down to
+   * the hero's card (2026-12-16, Hadar: "try to improve animations"). Resolves as it lands.
+   */
+  function foeShot(k: Zone, id: HeroId, delay = 0, big = false): Promise<void> {
+    const el = S.foes[k].def!.element,
+      [x0, y0] = foeXY(k),
+      [x1, y1] = appXY(heroCard(id));
+    if (reduce) return wait(120 + delay * 1000);
+    const p = document.createElement('img');
+    p.className = 'er-proj er-bolt';
+    p.src = IMG[el];
+    fx.appendChild(p);
+    const sc = big ? 1.5 : 1.15;
+    gsap.set(p, { x: x0, y: y0, scale: 0.3, opacity: 0 });
+    const cx = (x0 + x1) / 2 + (Math.random() * 120 - 60),
+      cy = Math.min(y0, y1) - 40;
+    const o = { t: 0 };
+    return tw(o, {
+      t: 1,
+      duration: 0.42,
+      delay,
+      ease: 'power2.in',
+      onStart: () => void gsap.to(p, { opacity: 1, scale: sc, duration: 0.12 }),
+      onUpdate: () => {
+        const t = o.t,
+          u = 1 - t,
+          qx = u * u * x0 + 2 * u * t * cx + t * t * x1,
+          qy = u * u * y0 + 2 * u * t * cy + t * t * y1;
+        gsap.set(p, { x: qx, y: qy, rotation: t * 540 });
+        afterimage(IMG[el], qx, qy, sc, TRAIL[el]);
+      },
+    }).then(() => {
+      p.remove();
+      ring(x1, y1 - 10, COL[el][0], big ? 3 : 2, big ? 9 : 6);
+    });
+  }
+
   /** Clash: the enemy's special: its name over her, a bigger lunge and a shake, then its effect. */
   async function special(k: Zone) {
     const f = S.foes[k],
@@ -1856,9 +1911,23 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     el.classList.remove('er-ce-casting');
     shake();
     if (sp.dmg) {
-      clawFx(k);
-      // a special hits every living hero, for half its damage each
-      for (const h of HEROES.filter(up)) if (!S.over && S.hp > 0) onHero(k, Math.ceil(sp.dmg / 2), h);
+      const who = specialTargets(sp.pattern, HEROES.filter(up), rand);
+      if (sp.pattern === 'double') {
+        // one hero, struck twice in a row
+        for (let i = 0; i < who.length; i++) {
+          await foeShot(k, who[i].id, 0, true);
+          if (!S.over) onHero(k, sp.dmg, who[i]);
+          await wait(120);
+        }
+      } else if (sp.pattern === 'pair') {
+        // two heroes at once
+        await Promise.all(who.map((h, i) => foeShot(k, h.id, i * 0.06, true)));
+        for (const h of who) if (!S.over) onHero(k, sp.dmg, h);
+      } else {
+        // every hero: a wide sweep of her colour across the whole party row, then each card is hit
+        await bossSweep(k);
+        for (const h of who) if (!S.over) onHero(k, sp.dmg, h);
+      }
     }
     if (sp.curse) await curse(sp.curse, appXY(body));
     if (sp.allyCharge)
@@ -1870,6 +1939,22 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       }
     render();
     await wait(450);
+  }
+  /** Clash: the boss's special: a broad blade of her colour sweeps across the party row. */
+  async function bossSweep(k: Zone) {
+    const a = app.getBoundingClientRect(),
+      b = $('.er-party').getBoundingClientRect(),
+      C = COL[S.foes[k].def!.element],
+      y = b.top - a.top + b.height * 0.45;
+    gsap.fromTo(redFlash, { opacity: 0.8 }, { opacity: 0, duration: 0.6 });
+    void slash(b.left - a.left - 30, y - 40, b.right - a.left + 30, y + 30, 0.25, 0.22, 1.6, C[0], false);
+    later(
+      () =>
+        void slash(b.right - a.left + 30, y - 30, b.left - a.left - 30, y + 40, -0.25, 0.22, 1.2, C[1] ?? C[0], true),
+      140,
+    );
+    if (!reduce) gsap.fromTo(app, { x: -12 }, { x: 0, duration: 0.5, ease: 'elastic.out(1,.25)' });
+    await wait(300);
   }
   /** Runes picked by the seeded RNG fly from the enemy and become skulls. */
   async function curse(n: number, [sx, sy]: [number, number]) {

@@ -84,6 +84,27 @@ export interface SpecialDef {
   curse?: number;
   /** Charge it gives every other living enemy, in percent. */
   allyCharge?: number;
+  /**
+   * Who `dmg` lands on, each hit for the full `dmg` (2026-12-16, Hadar: "enemy left hit twice one hero, enemy right hit
+   * two heros, boss hit all"): 'double' one hero twice, 'pair' two different heroes, 'all' every living hero
+   * (the default).
+   */
+  pattern?: 'double' | 'pair' | 'all';
+}
+
+/** The heroes a special hits, in order (indexes into `live`, picked with `pick`), for the controller and the sim. */
+export function specialTargets<T>(pattern: SpecialDef['pattern'], live: T[], pick: (n: number) => number): T[] {
+  if (!live.length) return [];
+  if (pattern === 'double') {
+    const h = live[pick(live.length)];
+    return [h, h];
+  }
+  if (pattern === 'pair') {
+    const pool = [...live];
+    const a = pool.splice(pick(pool.length), 1)[0];
+    return pool.length ? [a, pool[pick(pool.length)]] : [a];
+  }
+  return [...live];
 }
 
 export interface EnemyDef {
@@ -151,29 +172,41 @@ export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
     name: 'Percher',
     title: 'Ash Percher',
     element: 'ward',
-    hp: 464,
-    atk: 10,
+    hp: 445,
+    atk: 9,
     every: 2,
-    special: { name: 'Hex', text: '3 runes to skulls, +15% charge to her allies', curse: 3, allyCharge: 15 },
+    special: {
+      name: 'Twin Talons',
+      text: 'hits one hero twice for 10, +15% charge to her allies',
+      dmg: 10,
+      pattern: 'double',
+      allyCharge: 15,
+    },
   },
   {
     name: 'Duelist',
     title: 'Velvet Duelist',
     element: 'blade',
-    hp: 708,
-    atk: 16,
+    hp: 680,
+    atk: 15,
     every: 3,
-    rageAtk: 21,
-    special: { name: 'Soul Lash', text: '14 damage to each hero', dmg: 27 },
+    rageAtk: 20,
+    special: { name: 'Soul Lash', text: '13 damage to every hero', dmg: 13, pattern: 'all' },
   },
   {
     name: 'Prowler',
     title: 'Ember Prowler',
     element: 'ember',
-    hp: 464,
-    atk: 10,
+    hp: 445,
+    atk: 9,
     every: 2,
-    special: { name: 'Cinder Pounce', text: '8 damage to each hero, 2 runes to skulls', dmg: 16, curse: 2 },
+    special: {
+      name: 'Cinder Pounce',
+      text: '13 damage to two heroes, 2 runes to skulls',
+      dmg: 13,
+      pattern: 'pair',
+      curse: 2,
+    },
   },
 ];
 

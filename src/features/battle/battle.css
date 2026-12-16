@@ -2400,3 +2400,9 @@ div.er-ce-flash:not(.er-ce-sprite) {
   -webkit-text-fill-color: #ff9a2e;
   color: #ff9a2e;
 }
+
+/* Clash: an enemy's attack in flight (2026-12-16, Hadar: "try to improve animations") */
+.er-proj.er-bolt {
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px rgba(255, 80, 60, 0.9));
+}

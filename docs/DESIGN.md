@@ -145,6 +145,14 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   x1.58 (Percher and Prowler 464 HP, 10 a hit; the Duelist 708 HP, 16, 21 enraged; Soul Lash 14 and Cinder Pounce 8
   to each hero). Win rate on normal 49% (3,000 fights); easy 96%, hard 10%, brutal 1%. A weaker bot (25% / 40%) wins
   30%, a stronger one (85% / 90%) 68%. Rerun with `node scripts/balance.mjs 3000 check` after any rule change.
+- Specials and attack animations (2026-12-16, Hadar: "enemy left hit twice one hero, enemy right hit two heros boss
+  hit all five / try to improve animations"; read as the specials, the party has four): `SpecialDef.pattern`. The
+  Percher's Twin Talons hits one hero twice for 10 (+15% charge to her allies), the Prowler's Cinder Pounce hits two
+  heroes for 13 (and 2 skulls), the Duelist's Soul Lash hits every hero for 13. Every enemy attack now flies: her
+  faction rune, glowing, with a trail in her colour, arcs from her to the hero it hits, a claw slash crosses that
+  card and a ring flares; Twin Talons fires twice in a row, Cinder Pounce two at once, Soul Lash sweeps two broad
+  slashes across the whole party row with a red flash. Rebalanced with the sim: Percher and Prowler 445 HP, 9 a hit;
+  Duelist 680 HP, 15 (20 enraged). Normal 49% (4,000 fights), easy 98%, hard 9%, brutal 1%.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

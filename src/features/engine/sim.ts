@@ -3,6 +3,7 @@ import { COLS, ROWS, RUNES, findGroups, hasMoves, key, newBoard, rc, swapCells }
 import {
   attackOnHero,
   basicAttack,
+  specialTargets,
   chargeAfterTurn,
   chargePerRune,
   clashForge,
@@ -230,9 +231,8 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
         f.mana = 0;
         const sp = D.special;
         if (sp.dmg)
-          PARTY.forEach((h, i) => {
-            if (up(i)) hurtHero(i, attackOnHero(Math.ceil(sp.dmg! / 2), D.element, h.rune, C).dmg);
-          });
+          for (const i of specialTargets(sp.pattern, PARTY.map((_, j) => j).filter(up), rand))
+            if (up(i)) hurtHero(i, attackOnHero(sp.dmg, D.element, PARTY[i].rune, C).dmg);
         if (sp.curse) curse(sp.curse);
         if (sp.allyCharge) for (const o of foes) if (o !== f && o.alive) o.mana = Math.min(100, o.mana + sp.allyCharge);
       } else if (--f.cd <= 0) {
