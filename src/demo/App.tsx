@@ -3,9 +3,9 @@ import eddaImg from './assets/edda.webp';
 import eddaHurtImg from './assets/edda-angry.webp';
 import ghoulImg from './assets/drowned-ghoul.webp';
 import ghoulArt from './assets/drowned-ghoul-art.webp';
-import skirmisherSheet from './assets/dusk-skirmisher.webp';
 import duelistSheet from './assets/velvet-duelist.webp';
 import percherSheet from './assets/ash-percher.webp';
+import prowlerSheet from './assets/ember-prowler.webp';
 
 // The demo page: the solo fight (?wards for the Ash and Hex wards), ?difficulty=easy|normal|hard|brutal, ?seed=123, ?card for the enemy
 // card, ?dev for the test buttons, ?clash for Clash (three enemies, rune elements), ?painting for Vexa's painting in place of the figure, ?edda for Edda in place of the drowned ghoul, ?framing=full|auto (default close), ?party=mara,elin for who fights beside Kael.
@@ -16,11 +16,11 @@ const figure = !q.has('painting');
 const edda = q.has('edda');
 const clash = q.has('clash');
 // Clash's line-up with the demo's art (2026-12-16, Hadar's sprite sheets): each one idles on a 6 x 4 sheet of frames
-const [skirmisher, duelist, percher] = CLASH_ENEMIES;
+const [percher, duelist, prowler] = CLASH_ENEMIES;
 const clashEnemies: [EnemyDef, EnemyDef, EnemyDef] = [
-  { ...skirmisher, sprite: { src: skirmisherSheet, cols: 6, rows: 4, aspect: 480 / 371, base: 0.94 } },
-  { ...duelist, sprite: { src: duelistSheet, cols: 6, rows: 4, aspect: 480 / 348, base: 0.6 } },
   { ...percher, sprite: { src: percherSheet, cols: 6, rows: 4, aspect: 1, base: 0.93 } },
+  { ...duelist, sprite: { src: duelistSheet, cols: 6, rows: 4, aspect: 480 / 348, base: 0.6 } },
+  { ...prowler, sprite: { src: prowlerSheet, cols: 6, rows: 4, aspect: 360 / 295, base: 0.95 } },
 ];
 
 export function App() {

@@ -108,13 +108,13 @@ export interface ClashRules {
 /** The demo's line-up: three enemies over the board (30% weaker since 2026-12-16, Hadar's ask). */
 export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
   {
-    name: 'Skirmisher',
-    title: 'Dusk Skirmisher',
-    element: 'ruby',
+    name: 'Percher',
+    title: 'Ash Percher',
+    element: 'ward',
     hp: 294,
     atk: 6,
     every: 2,
-    special: { name: 'Dusk Pounce', text: '10 damage, 2 runes to skulls', dmg: 10, curse: 2 },
+    special: { name: 'Hex', text: '3 runes to skulls, +15% charge to her allies', curse: 3, allyCharge: 15 },
   },
   {
     name: 'Duelist',
@@ -127,13 +127,13 @@ export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
     special: { name: 'Soul Lash', text: '17 damage', dmg: 17 },
   },
   {
-    name: 'Percher',
-    title: 'Ash Percher',
-    element: 'ward',
+    name: 'Prowler',
+    title: 'Ember Prowler',
+    element: 'ember',
     hp: 294,
     atk: 6,
     every: 2,
-    special: { name: 'Hex', text: '3 runes to skulls, +15% charge to her allies', curse: 3, allyCharge: 15 },
+    special: { name: 'Cinder Pounce', text: '10 damage, 2 runes to skulls', dmg: 10, curse: 2 },
   },
 ];
 

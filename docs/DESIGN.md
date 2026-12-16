@@ -77,9 +77,9 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   for 7x6.
 - Three enemies stand over the board: left over columns 0-1, centre over 2-4, right over 5-6. Each has an element (a
   rune), health, a basic attack on her own countdown (the crimson seal on her card), a charge bar and a special. The
-  demo (`?clash`) fields the Dusk Skirmisher (ruby, 294 HP, 6 every 2 turns, Dusk Pounce: 10 and 2 skulls), the Velvet
-  Duelist (blade, 448 HP, 10 every 3 turns, 13 enraged under half, Soul Lash: 17) and the Ash Percher (ward, 294 HP, 6
-  every 2 turns, Hex: 3 skulls and +15% charge to her allies). The party has 182 HP in Clash (2026-12-16, Hadar: "make
+  demo (`?clash`) fields the Ash Percher (ward, 294 HP, 6 every 2 turns, Hex: 3 skulls and +15% charge to her allies), the Velvet
+  Duelist (blade, 448 HP, 10 every 3 turns, 13 enraged under half, Soul Lash: 17) and the Ember Prowler (ember, 294 HP, 6
+  every 2 turns, Cinder Pounce: 10 and 2 skulls). The party has 182 HP in Clash (2026-12-16, Hadar: "make
   the enemies 30% weaker and me 30% more HP"; enemy health and damage x0.7, party x1.3). A host passes its own as
   `enemies` (`EnemyDef`: an animated `sprite` sheet, a `figure` cutout, or a `portrait` painting shown in a gold arch).
 - Enemy art (2026-12-16, Hadar: "use these sprite sheets to replace the three enemies like example below. make the
@@ -98,6 +98,9 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   centre enemy steps in over columns 1-5, with the outer two open sky (`clashSlot`). Each enemy keeps her own health
   (294, 448, 294: 1036 in all, as before), so the fight's total is unchanged. A sprite's `base` (platform width over
   frame width) sizes her so the platform spans her columns; on a short phone the stage's height caps her first.
+- Line-up (2026-12-16, Hadar: "use this on the left side / flip side use the second on right"): the Ash Percher on the
+  left (ward, Hex), the Velvet Duelist as the boss, the Ember Prowler on the right (ember, Cinder Pounce, 10 and 2
+  skulls); the Dusk Skirmisher is out. Both side enemies already turn toward the middle, so neither is mirrored.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
