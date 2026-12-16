@@ -1996,20 +1996,25 @@ div.er-ce-flash {
   filter: blur(0.5px) brightness(1.3);
 }
 /* Clash (2026-12-16, Hadar: "use these sprite sheets ... make the center one bigger"): animated cutouts on their
-   stone bases, as in Empires & Puzzles: the two sides stand back and higher, the centre one forward, lower and
-   bigger; each one's card sits under her base. Each fits her own columns ("left and right side is two columns
-   size, the one in the middle is 3 columns wide"). */
+   stone bases, as in Empires & Puzzles. The two sides stand higher, the centre one lower and bigger, behind their
+   edges so her wings don't hide them. Each card sits under her base, in her own columns (2, 3 and 2 wide). The
+   figures are as big as the stage allows and overlap at the edges (Hadar: "I want them bigger ... as big as possible
+   within the room we have"). */
 .er-ce.er-ce-sp {
-  --card-at: 26px;
-  --fig-top: 4%;
-  --fig-gap: 46px;
-  --fig-w: 100%;
-  --fig-x: 0%;
+  --card-at: 64px;
+  --fig-top: 0%;
+  --fig-gap: 44px;
+  --fig-w: 190%;
+  --fig-x: -6%;
 }
 .er-ce.er-ce-sp[data-foe='vexa'] {
   --card-at: 2px;
-  --fig-top: 0%;
   --fig-gap: 46px;
+  --fig-w: 230%;
+  --fig-x: 0%;
+}
+.er-ce.er-ce-sp[data-foe='right'] {
+  --fig-x: 6%;
 }
 .er-ce.er-ce-sp .er-ce-fig {
   left: calc(50% - var(--fig-w) / 2 + var(--fig-x));
@@ -2021,7 +2026,8 @@ div.er-ce-flash {
   container-type: size;
   z-index: 1;
 }
-.er-ce.er-ce-sp[data-foe='vexa'] .er-ce-fig {
+.er-ce.er-ce-sp[data-foe='left'] .er-ce-fig,
+.er-ce.er-ce-sp[data-foe='right'] .er-ce-fig {
   z-index: 2;
 }
 .er-ce.er-ce-sp .er-ce-body {

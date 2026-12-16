@@ -88,7 +88,9 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   screenshot, each stands on her stone base with her card under it: the two sides stand back and higher, the centre
   one forward, lower and bigger, in front of them. Later the same day Hadar moved the Skirmisher to the left, put the
   Velvet Duelist in the centre, and asked that each fit her own columns ("left and right side is two columns size, the
-  one in the middle is 3 columns wide"); the left enemy is ruby and the centre one blade to match their art.
+  one in the middle is 3 columns wide"); the left enemy is ruby and the centre one blade to match their art. Then
+  ("I want them bigger ... as big as possible within the room we have") the cards stay in those columns while the
+  figures grow past them and overlap, the sides drawn over the centre one's wings.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
