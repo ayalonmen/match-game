@@ -65,6 +65,35 @@ approved the prototype ("lock this"). The prototype is `docs/reference/ember-run
 - Difficulty scales her health and damage (and the wards'): easy 0.75 / 0.8, normal 1 / 1, hard 1.25 / 1.15,
   brutal 1.5 / 1.3 (`DIFFICULTY` in `engine/rules.ts`).
 
+## Clash (2026-12-16)
+
+A second fight mode beside the approved one (Hadar: "make a plan to create a version of ember ruins with the Empires &
+Puzzles rules, similar animations, and gameplay. make 3 enemies instead of one"; Hadar picked "build it as a new mode").
+The host turns it on with `mode="clash"` (or its own `rules` from `clashRulesFor()`); the Vexa fight is untouched.
+Mechanics only: no names, art, text or layout from that game. Rules in `engine/clash.ts`, tested in `clash.test.ts`.
+
+- Three enemies stand over the board: left over columns 0-1, centre over 2-4, right over 5-6. Each has an element (a
+  rune), health, a basic attack, a charge bar and a special. The demo (`?clash`) fields the Drowned (vial, 360 HP,
+  hits 4, Undertow: 14 and 2 skulls), Vexa (ruby, 560 HP, hits 5, 7 enraged under half, Soul Lash: 24) and Edda
+  (ward, 360 HP, hits 4, Hex: 3 skulls and +15% charge to her allies). A host passes its own as `enemies`
+  (`EnemyDef`: a `figure` cutout, or a `portrait` painting shown in a gold arch).
+- Elements: each rune beats the next, blade > vial > ember > ruby > ward > blade. Strong hits x2, resisted x0.5,
+  shown as a gold "Strong" or a grey "Resisted" over the number. Powers, dice and burn ignore elements.
+- Every rune attacks: a group hits the enemy above its column for attack x size (blade 10, ember 9, ward 6, vial 6,
+  ruby 5), +25% a cascade as before. Wards also add +1 armor and vials +1 HP a rune; embers add a burn stack.
+- Heroes charge at their own pace: Kael and Mara fill in 10 runes, Garran in 8, Elin in 12; rubies give everyone 4%.
+- Open sky: once an enemy falls, a group in her columns hits nothing and charges its hero x2. Those columns tint blue.
+- Enemy turn: burn ticks, then left to right each enemy's bar fills (+8% per match that hit her, +5% a turn); full,
+  she fires her special and empties, else she makes her basic attack (a lunge and a claw across the party bar).
+- Shield Wall in Clash: +20 armor and every enemy loses 30% of her charge (no countdowns here). Fire Volley spreads
+  over the living enemies. Battle Focus and Mending Herbs are unchanged.
+- The look: each enemy's card (element orb, name, health, charge bar, Burning / Enraged chips) over her figure; a
+  match's light splits into one spark per rune that rise up the column one after another; a fallen enemy dissolves
+  into embers. Under prefers-reduced-motion the sparks stay one ball and the breathing stops.
+- Win when all three fall. `BattleResult.enemies` lists each one's health left; the tier uses their total.
+- Balance: first pass from a bot that plays the first match it finds and fires powers when full; on normal it won 3
+  of 3 finished fights in 20 to 30 moves with 84-140 HP left. Tune by hand on a phone.
+
 ## The look (2026-11-25)
 
 Ayalon's Water Hag layout (`docs/reference/design/water-hag-layout.png`) with his antique gold art in

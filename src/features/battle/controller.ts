@@ -29,6 +29,15 @@ import {
   lineCharge,
   swapAxis,
   FATE,
+  runeHit,
+  chargePerRune,
+  chargeAfterTurn,
+  basicAttack,
+  beats,
+  beatenBy,
+  type Affinity,
+  type ClashRules,
+  type EnemyDef,
   type Axis,
   type BattleTier,
   type CellType,
@@ -76,6 +85,8 @@ export interface BattleResult {
   moves: number;
   enemyHpLeft: number;
   enemyMaxHp: number;
+  /** Clash: each enemy's health left, left to right. */
+  enemies?: { name: string; hpLeft: number; maxHp: number }[];
 }
 
 export interface ControllerOptions {
@@ -160,6 +171,10 @@ export interface Foe extends FoeRules {
   alive: boolean;
   enraged: boolean;
   next: 'lash' | 'hex';
+  /** Clash: the enemy's charge (percent), the matches that hit it this turn, and its definition. */
+  mana: number;
+  hits: number;
+  def?: EnemyDef;
 }
 export interface State {
   hp: number;
@@ -290,9 +305,39 @@ const isDie = (t: CellType | null): t is Die => t === 'd20' || t === 'd20a';
 const strikes = (t: CellType): t is 'blade' | 'ember' | 'ruby' => t === 'blade' || t === 'ember' || t === 'ruby';
 const num = (v: string | number) => Number(v);
 
+/** Clash: three enemies over the board, each with its card (name, element, health, charge) over its figure. */
+function clashStage(o: ControllerOptions, CL: ClashRules) {
+  const one = (e: EnemyDef, k: Zone) => {
+    const art = e.figure ?? e.portrait;
+    const body = e.figure
+      ? `<img class="er-ce-img" src="${esc(e.figure)}" alt="${esc(e.name)}">${
+          e.figureHurt ? `<img class="er-ce-hurt" src="${esc(e.figureHurt)}" alt="">` : ''
+        }<img class="er-ce-flash" src="${esc(e.figure)}" alt="">`
+      : art
+        ? `<img class="er-ce-img er-ce-portrait" src="${esc(art)}" alt="${esc(e.name)}"><img class="er-ce-flash er-ce-portrait" src="${esc(art)}" alt="">`
+        : `<div class="er-ce-img er-ce-sigil"><img src="${IMG[e.element]}" alt="${esc(e.name)}"></div><div class="er-ce-flash"></div>`;
+    return `<div class="er-ce er-el-${e.element}" data-foe="${k}" role="button" aria-label="${esc(e.name)}: aim every rune here">
+      <div class="er-ce-fig"><div class="er-ce-body">${body}</div></div>
+      <div class="er-ce-card">
+        <div class="er-ce-top"><span class="er-ce-el" title="${RUNE_PLURAL[beatenBy(e.element)]} hit hard, ${RUNE_PLURAL[beats(e.element)]} are resisted"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span></div>
+        <div class="er-bar er-ce-hp"><b></b><i></i><span class="er-num"></span></div>
+        <div class="er-ce-mana"><i></i></div>
+        <div class="er-ce-chips"><span class="er-ce-burn" hidden></span><span class="er-ce-rage" hidden>Enraged</span></div>
+      </div>
+    </div>`;
+  };
+  const bg = o.stageImage ? `<img class="er-backdrop" src="${esc(o.stageImage)}" alt="">` : '';
+  return `${bg}<div class="er-floor"></div><div class="er-shade"></div>
+    <div class="er-bossbar" hidden></div>
+    <div class="er-cx">${one(CL.enemies[0], 'left')}${one(CL.enemies[1], 'vexa')}${one(CL.enemies[2], 'right')}</div>
+    ${o.devTools ? '<div class="er-tools"><button class="er-charge-btn" aria-label="Charge the whole party (test)" title="Charge the party (test)">⚡</button><button class="er-restart-btn" aria-label="Restart fight">↻</button></div>' : ''}
+    <div class="er-lockhint">Tap an enemy to aim every rune at it</div>`;
+}
+
 function markup(o: ControllerOptions) {
   const E = esc(o.enemyName),
     F = o.rules.foes;
+  const CL = o.rules.clash;
   const fig = o.enemyFigure;
   const figure = fig
     ? `<img class="er-backdrop" src="${esc(o.stageImage ?? o.enemyImage)}" alt="">
@@ -303,9 +348,9 @@ function markup(o: ControllerOptions) {
     }<img class="er-fig-flash" src="${esc(fig)}" alt=""></div></div>`
     : `<img class="er-boss" src="${esc(o.enemyImage)}" alt="${E}">
     <div class="er-boss-flash"></div>`;
-  return `<div class="er-app">
-  <div class="er-stage${fig ? ' er-has-fig' : ''}">
-    ${figure}
+  const stageHtml = CL
+    ? clashStage(o, CL)
+    : `${figure}
     <div class="er-shade"></div>
     <div class="er-bossbar${o.devTools ? '' : ' er-few-tools'}">
       <div class="er-hpbar er-vexa-bar" role="meter" aria-label="${E}'s health"><div class="er-hpch"><b></b><i style="background-image:url('${hpFillImg}')"></i></div><img class="er-hpfr" src="${hpFrameImg}" alt=""><span class="er-num"></span></div>
@@ -317,7 +362,10 @@ function markup(o: ControllerOptions) {
       <div class="er-vexa-mark" aria-label="Aim at ${E}"><div class="er-reticle"></div></div>
       <div class="er-pod" data-foe="left" aria-label="${esc(F.left.name)}"><div class="er-stone">ᚦ<span class="er-cd">3</span><span class="er-burnb"></span></div><div class="er-bar"><b></b><i></i></div><div class="er-label">${esc(F.left.name)}</div></div>
       <div class="er-pod" data-foe="right" aria-label="${esc(F.right.name)}"><div class="er-stone">ᛉ<span class="er-cd">4</span><span class="er-burnb"></span></div><div class="er-bar"><b></b><i></i></div><div class="er-label">${esc(F.right.name)}</div></div>
-    </div>
+    </div>`;
+  return `<div class="er-app${CL ? ' er-clash' : ''}">
+  <div class="er-stage${fig && !CL ? ' er-has-fig' : ''}">
+    ${stageHtml}
   </div>
   <div class="er-combo-wrap"><div class="er-combo"></div></div>
   <div class="er-board-wrap"><img class="er-board-frame" src="${boardFrameImg}" alt=""><div class="er-board"><div class="er-slots"></div></div></div>
@@ -356,6 +404,7 @@ function markup(o: ControllerOptions) {
 export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHandle {
   const N = o.rules,
     WARDS = N.wards,
+    CL = N.clash,
     HEROES = o.heroes,
     E = esc(o.enemyName);
   const rng = createRng(o.seed);
@@ -370,9 +419,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const $ = <T extends Element = HTMLElement>(s: string) => root.querySelector(s) as T;
   const app = $('.er-app'),
     stage = $('.er-stage'),
-    FIG = !!o.enemyFigure,
-    boss = FIG ? $('.er-fig') : $('.er-boss'),
-    bossFlash = FIG ? $('.er-fig-flash') : $('.er-boss-flash'),
+    FIG = !!o.enemyFigure && !CL,
+    boss = CL ? $('.er-ce[data-foe=vexa] .er-ce-body') : FIG ? $('.er-fig') : $('.er-boss'),
+    bossFlash = CL ? $('.er-ce[data-foe=vexa] .er-ce-flash') : FIG ? $('.er-fig-flash') : $('.er-boss-flash'),
     figImg = FIG ? $<HTMLImageElement>('.er-fig-img') : null,
     figHurt = root.querySelector<HTMLElement>('.er-fig-hurt'),
     bossbar = $('.er-bossbar'),
@@ -387,11 +436,13 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     aim = $('.er-aim'),
     overlay = $('.er-overlay'),
     lockhint = $('.er-lockhint');
-  const pods: Record<Zone, HTMLElement> = {
-    left: $('.er-pod[data-foe=left]'),
-    right: $('.er-pod[data-foe=right]'),
-    vexa: $('.er-vexa-mark'),
-  };
+  const pods: Record<Zone, HTMLElement> = CL
+    ? { left: $('.er-ce[data-foe=left]'), vexa: $('.er-ce[data-foe=vexa]'), right: $('.er-ce[data-foe=right]') }
+    : {
+        left: $('.er-pod[data-foe=left]'),
+        right: $('.er-pod[data-foe=right]'),
+        vexa: $('.er-vexa-mark'),
+      };
   const muted = !!o.muted;
   let S!: State;
   let grid: (Tile | null)[][] = [];
@@ -630,11 +681,13 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     boardFrame.style.top = board.offsetTop - FR.top * (fw * (1199 / 1312)) + 'px';
     slots.style.gridTemplateColumns = `repeat(${COLS},1fr)`;
     if (!slots.children.length) for (let i = 0; i < COLS * ROWS; i++) slots.appendChild(document.createElement('div'));
-    const lanes = $('.er-lanes');
+    const lanes = $(CL ? '.er-cx' : '.er-lanes');
     lanes.style.width = s * COLS + 'px';
     lanes.style.marginLeft = -(s * COLS) / 2 + 'px';
-    pods.left.style.left = s * 1 + 'px';
-    pods.right.style.left = s * 6 + 'px';
+    if (!CL) {
+      pods.left.style.left = s * 1 + 'px';
+      pods.right.style.left = s * 6 + 'px';
+    }
     for (let r = 0; r < grid.length; r++)
       for (let c = 0; c < COLS; c++) {
         const t = grid[r][c];
@@ -746,13 +799,35 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
 
   /* ---------- targets ---------- */
+  // Clash: a fallen enemy's column stays its own (open sky) unless a living enemy is locked
   function zone(c: number): Zone {
     if (S.lock && S.foes[S.lock].alive) return S.lock;
     const z: Zone = c <= 1 ? 'left' : c >= 5 ? 'right' : 'vexa';
+    if (CL) return z;
     return S.foes[z].alive ? z : 'vexa';
   }
-  const wardsUp = () => (S.foes.left.alive ? 1 : 0) + (S.foes.right.alive ? 1 : 0);
-  const foeXY = (k: Zone) => (k === 'vexa' ? appXY(pods.vexa) : appXY(pods[k].querySelector('.er-stone')!));
+  /** A living enemy: this one, else the centre, else whoever stands (Clash). */
+  function liveZone(k: Zone): Zone {
+    if (S.foes[k].alive || !CL) return S.foes[k].alive ? k : 'vexa';
+    return (['vexa', 'left', 'right'] as Zone[]).find((z) => S.foes[z].alive) ?? k;
+  }
+  const wardsUp = () => (CL ? 0 : (S.foes.left.alive ? 1 : 0) + (S.foes.right.alive ? 1 : 0));
+  function foeXY(k: Zone): [number, number] {
+    if (CL) {
+      // the upper body of the figure
+      const a = app.getBoundingClientRect(),
+        b = pods[k].querySelector('.er-ce-body')!.getBoundingClientRect(),
+        st = stage.getBoundingClientRect();
+      return [b.left + b.width / 2 - a.left, Math.min(b.top + b.height * 0.4, st.bottom - 30) - a.top];
+    }
+    return k === 'vexa' ? appXY(pods.vexa) : appXY(pods[k].querySelector('.er-stone')!);
+  }
+  /** Above a column, at the top of the stage: where open-sky light flies off. */
+  function skyXY(c: number): [number, number] {
+    const a = app.getBoundingClientRect(),
+      st = stage.getBoundingClientRect();
+    return [cellXY(0, c)[0], st.top - a.top + 10];
+  }
   const liveFoe = (k: Zone) => S.foes[S.foes[k].alive ? k : 'vexa'];
   function float(text: string | number, cls: string, x: number, y: number) {
     const el = document.createElement('div');
@@ -771,6 +846,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     });
   }
   function hit(k: Zone, amt: number, cls = 'dmg') {
+    if (CL) return hitEnemy(liveZone(k), amt, cls);
     let f = S.foes[k];
     if (!f.alive) {
       k = 'vexa';
@@ -798,6 +874,77 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       S.queue.push([`${E} enraged`, f.every === 1 ? 'She strikes every turn' : `She strikes every ${f.every} turns`]);
     }
     render();
+  }
+  /** Clash: an enemy takes a hit; its figure recoils and flashes, and it falls at 0. */
+  function hitEnemy(k: Zone, amt: number, cls = 'dmg', tag?: Affinity) {
+    const f = S.foes[k];
+    if (!f.alive) return;
+    amt = Math.max(1, Math.round(amt));
+    f.hp = Math.max(0, f.hp - amt);
+    const [x, y] = foeXY(k);
+    float(amt, tag === 'strong' ? 'strong' : tag === 'weak' ? 'weak' : cls, x, y - 10);
+    if (tag === 'strong') float('Strong', 'tag-strong', x, y - 40);
+    else if (tag === 'weak') float('Resisted', 'tag-weak', x, y - 34);
+    const body = pods[k].querySelector('.er-ce-body')!,
+      flash = pods[k].querySelector('.er-ce-flash'),
+      hurtImg = pods[k].querySelector('.er-ce-hurt');
+    const push = tag === 'strong' ? 12 : tag === 'weak' ? 4 : 8;
+    gsap.fromTo(
+      body,
+      { x: push, rotation: push / 4 },
+      { x: 0, rotation: 0, duration: 0.55, ease: 'elastic.out(1,.4)' },
+    );
+    if (flash) gsap.fromTo(flash, { opacity: tag === 'weak' ? 0.4 : 0.85 }, { opacity: 0, duration: 0.35 });
+    if (hurtImg) gsap.fromTo(hurtImg, { opacity: 1 }, { opacity: 0, duration: 0.25, delay: 0.45 });
+    thud(cls === 'crit' || tag === 'strong' ? 0.4 : 0.18);
+    const D = f.def!;
+    if (f.hp <= 0) felled(k);
+    else if (D.rageAtk != null && !f.enraged && f.hp <= f.max / 2) {
+      f.enraged = true;
+      pods[k].classList.add('er-ce-raging');
+      S.queue.push([`${esc(f.name)} enraged`, `Her attack rises to ${D.rageAtk}`]);
+    }
+    render();
+  }
+  /** Clash: an enemy falls: she darkens and dissolves into embers; her columns become open sky. */
+  function felled(k: Zone) {
+    const f = S.foes[k];
+    f.alive = false;
+    f.burn = 0;
+    f.mana = 0;
+    if (S.lock === k) S.lock = null;
+    const el = pods[k],
+      fig = el.querySelector('.er-ce-fig')!,
+      [x, y] = foeXY(k);
+    el.classList.add('er-broken');
+    for (let i = 0; i < 40; i++)
+      later(
+        () =>
+          emit({
+            x: x + Math.random() * 70 - 35,
+            y: y + Math.random() * 80 - 20,
+            vx: Math.random() - 0.5,
+            vy: -1 - Math.random() * 2,
+            drag: 0.98,
+            decay: 0.02,
+            size: 2 + Math.random() * 4,
+            col: FIRE[i % 4],
+          }),
+        i * 18,
+      );
+    gsap.to(fig, { opacity: 0, y: -12, filter: 'brightness(0.2) blur(3px)', duration: 0.8, ease: 'power1.in' });
+    markSky();
+    S.queue.push([esc(f.name) + ' falls', 'Her columns are open sky: matches there charge heroes double']);
+    tone(880, 0.4, 'sawtooth', 0.08, 0.3);
+  }
+  /** Clash: the board's columns under a fallen enemy dim to show open sky. */
+  function markSky() {
+    const slotEls = [...slots.children] as HTMLElement[];
+    slotEls.forEach((el, i) => {
+      const c = i % COLS,
+        z: Zone = c <= 1 ? 'left' : c >= 5 ? 'right' : 'vexa';
+      el.classList.toggle('er-sky', !!CL && !!S && !S.foes[z].alive);
+    });
   }
   function breakWard(k: Zone) {
     const f = S.foes[k];
@@ -832,7 +979,13 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     gsap.to(el, { opacity: 0, duration: 0.4, delay: 0.9 });
     tone(440 * Math.pow(1.12, n), 0.15, 'triangle', 0.1);
   }
-  function addCharge(t: Rune, n: number) {
+  function addCharge(t: Rune, n: number, mult = 1) {
+    if (CL) {
+      const per = chargePerRune(t, CL) * n * mult;
+      const who = t === 'ruby' ? HEROES : HEROES.filter((h) => h.rune === t);
+      for (const h of who) S.charge[h.id] = Math.min(100, S.charge[h.id] + per);
+      return;
+    }
     if (t === 'ruby') HEROES.forEach((h) => (S.charge[h.id] = Math.min(100, S.charge[h.id] + N.rubyCharge * n)));
     else {
       const h = heroOf(t);
@@ -848,9 +1001,12 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     opts: { steel?: boolean; finale?: (zones: Zone[]) => Promise<void> } = {},
   ) {
     const byZone: Partial<Record<Zone, number>> = {};
+    // Clash: what the same runes would do with no element, to tell a strong hit from a resisted one
+    const evenZone: Partial<Record<Zone, number>> = {};
     let heal = 0,
       armor = 0;
-    const charge: Partial<Record<Rune, number>> = {};
+    const charge: Partial<Record<Rune, number>> = {},
+      sky: Partial<Record<Rune, number>> = {};
     const flights: Promise<void>[] = [];
     for (const k of cells) {
       const [r, c] = rc(k),
@@ -862,18 +1018,35 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         heal += N.skullHeal ?? 0;
         continue;
       }
-      charge[t] = (charge[t] ?? 0) + 1;
       let dest: [number, number];
-      if (strikes(t)) {
-        const z = zone(c);
-        byZone[z] = (byZone[z] ?? 0) + N[t] * m;
-        dest = foeXY(z);
-      } else if (t === 'vial') {
-        heal += N.vial * m;
-        dest = appXY(heroBar);
+      if (CL) {
+        const z = zone(c),
+          f = S.foes[z];
+        if (f.alive) {
+          charge[t] = (charge[t] ?? 0) + 1;
+          byZone[z] = (byZone[z] ?? 0) + runeHit(t, 1, m, f.def!.element, CL).dmg;
+          evenZone[z] = (evenZone[z] ?? 0) + CL.atk[t] * m;
+          f.hits++;
+          if (t === 'ward') armor += CL.wardArmor;
+          else if (t === 'vial') heal += CL.vialHeal;
+          dest = foeXY(z);
+        } else {
+          sky[t] = (sky[t] ?? 0) + 1;
+          dest = skyXY(c);
+        }
       } else {
-        armor += N.ward * m;
-        dest = appXY(heroBar);
+        charge[t] = (charge[t] ?? 0) + 1;
+        if (strikes(t)) {
+          const z = zone(c);
+          byZone[z] = (byZone[z] ?? 0) + N[t] * m;
+          dest = foeXY(z);
+        } else if (t === 'vial') {
+          heal += N.vial * m;
+          dest = appXY(heroBar);
+        } else {
+          armor += N.ward * m;
+          dest = appXY(heroBar);
+        }
       }
       breakFx(t, x, y, 1);
       const p = document.createElement('img');
@@ -945,7 +1118,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
               }),
           }).then(() => {
             p.remove();
-            if (t !== 'vial' && t !== 'ward') impactFx(t, dest[0], dest[1], 1);
+            if (CL || (t !== 'vial' && t !== 'ward')) impactFx(t, dest[0], dest[1], 1);
           }),
         );
       }
@@ -953,7 +1126,13 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     tone(520, 0.08, 'square', 0.04);
     await Promise.all(flights);
     if (opts.finale) await opts.finale(Object.keys(byZone) as Zone[]);
-    for (const z of Object.keys(byZone) as Zone[]) hit(z, byZone[z]!, m >= 2 ? 'crit' : 'dmg');
+    for (const z of Object.keys(byZone) as Zone[]) {
+      if (CL) {
+        const d = byZone[z]!,
+          e = evenZone[z]!;
+        hitEnemy(liveZone(z), d, m >= 2 ? 'crit' : 'dmg', d > e * 1.2 ? 'strong' : d < e * 0.8 ? 'weak' : undefined);
+      } else hit(z, byZone[z]!, m >= 2 ? 'crit' : 'dmg');
+    }
     if (heal) {
       const real = Math.min(Math.round(heal), S.maxHp - S.hp);
       S.hp += real;
@@ -967,6 +1146,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       float('+' + (S.armor - before) + ' armor', 'armor', x + 40, y - 16);
     }
     for (const t of Object.keys(charge) as Rune[]) addCharge(t, charge[t]!);
+    for (const t of Object.keys(sky) as Rune[]) addCharge(t, sky[t]!, CL?.openSkyCharge ?? 1);
     render();
   }
   // matching: each group squeezes into one ball of light, then the light flies to its target
@@ -1071,6 +1251,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       await wait(320);
     } else await wait(80);
     // 3. the light flies to its target
+    if (CL) return clashFlight(g, orb, ox, oy, Math.round(ac2), m * fury, m >= 2 || fury > 1);
     let dest: [number, number], apply: () => void;
     if (strikes(t)) {
       const z = zone(Math.round(ac2));
@@ -1132,6 +1313,113 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     addCharge(t, n);
     apply();
     render();
+  }
+  /**
+   * Clash: the gathered light splits into one spark per rune; they rise up the column one after another and hit the
+   * enemy above it (or fly off into open sky and charge the hero double).
+   */
+  async function clashFlight(g: Group, orb: Orb, ox: number, oy: number, col: number, m: number, crit: boolean) {
+    const C = COL[g.t],
+      t = g.t,
+      n = g.cells.length,
+      z = zone(col),
+      f = S.foes[z],
+      open = !f.alive,
+      [dx, dy] = open ? skyXY(col) : foeXY(z);
+    orbs.splice(orbs.indexOf(orb), 1);
+    const count = reduce ? 1 : n;
+    const flights = Array.from({ length: count }, (_, i) => {
+      const sp: Orb = {
+        x: ox,
+        y: oy,
+        r: count === 1 ? orb.r : orb.r * 0.6,
+        col: C[i % C.length],
+        seed: Math.random() * 6,
+      };
+      orbs.push(sp);
+      kick();
+      const tx = dx + (count === 1 ? 0 : (i - (count - 1) / 2) * 9),
+        ty = dy + (Math.random() * 16 - 8),
+        cx = ox + (Math.random() * 30 - 15),
+        cy = (oy + ty) / 2,
+        prog = { t: 0 };
+      return tw(prog, {
+        t: 1,
+        duration: 0.35,
+        delay: i * 0.04,
+        ease: 'power2.in',
+        onUpdate: () => {
+          const u = 1 - prog.t;
+          sp.x = u * u * ox + 2 * u * prog.t * cx + prog.t * prog.t * tx;
+          sp.y = u * u * oy + 2 * u * prog.t * cy + prog.t * prog.t * ty;
+          emit({
+            x: sp.x,
+            y: sp.y,
+            vx: Math.random() - 0.5,
+            vy: 0.6 + Math.random() * 0.6,
+            drag: 0.9,
+            decay: 0.06,
+            size: sp.r * (0.4 + Math.random() * 0.5),
+            col: C[rnd(C.length)],
+          });
+        },
+      }).then(() => {
+        orbs.splice(orbs.indexOf(sp), 1);
+        if (!open) sparks(tx, ty, 4);
+      });
+    });
+    await Promise.all(flights);
+    if (open) {
+      addCharge(t, n, CL!.openSkyCharge);
+      ring(dx, dy, C[0], 3, 8);
+      float('Open sky', 'sky', dx, dy + 30);
+      glowCards(t, true);
+      render();
+      return;
+    }
+    const h = runeHit(t, n, m, f.def!.element, CL!);
+    f.hits++;
+    addCharge(t, n);
+    glowCards(t, false);
+    hitEnemy(z, h.dmg, crit ? 'crit' : 'dmg', h.affinity === 'even' ? undefined : h.affinity);
+    if (t === 'ember' && f.alive) f.burn++;
+    impactFx(t, dx, dy, h.affinity === 'strong' ? 2 : 1.4);
+    ring(dx, dy, C[0], 3, h.affinity === 'strong' ? 12 : 8);
+    if (h.affinity === 'strong' && !reduce)
+      gsap.fromTo(app, { x: -4 }, { x: 0, duration: 0.3, ease: 'elastic.out(1,.3)' });
+    const [hx, hy] = appXY(heroBar);
+    if (t === 'ward') {
+      const before = S.armor;
+      S.armor = Math.min(N.armorCap, S.armor + CL!.wardArmor * n);
+      if (S.armor > before) float('+' + (S.armor - before) + ' armor', 'armor', hx + 40, hy - 16);
+    } else if (t === 'vial') {
+      const real = Math.min(CL!.vialHeal * n, S.maxHp - S.hp);
+      S.hp += real;
+      float('+' + CL!.vialHeal * n, 'heal', hx, hy - 16);
+    }
+    render();
+  }
+  /** Clash: the cards a rune charges light up, sparks of its colour rising off them (more for open sky). */
+  function glowCards(t: Rune, big: boolean) {
+    const cards = HEROES.filter((h) => t === 'ruby' || h.rune === t).map((h) =>
+      root.querySelector<HTMLElement>(`.er-hc[data-h=${h.id}]`)!,
+    );
+    const C = COL[t];
+    for (const card of cards) {
+      gsap.fromTo(card, { filter: `brightness(${big ? 1.9 : 1.4})` }, { filter: 'brightness(1)', duration: 0.5 });
+      const [x, y] = appXY(card);
+      for (let i = 0; i < (big ? 12 : 5); i++)
+        emit({
+          x: x + Math.random() * 40 - 20,
+          y: y + 20,
+          vx: Math.random() - 0.5,
+          vy: -1.5 - Math.random() * 1.5,
+          drag: 0.95,
+          decay: 0.04,
+          size: 2 + Math.random() * 2,
+          col: C[i % C.length],
+        });
+    }
   }
   function removeCells(cells: number[]) {
     for (const k of cells) {
@@ -1236,6 +1524,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
 
   /* ---------- enemy turn ---------- */
   async function enemyTurn() {
+    if (CL) return clashEnemyTurn();
     for (const k of ZONES) {
       const f = S.foes[k];
       if (f.alive && f.burn > 0) {
@@ -1259,6 +1548,113 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         if (checkEnd()) return;
       }
     }
+  }
+  /**
+   * Clash: burn ticks, then each enemy left to right: its charge bar fills (from the matches that hit it and a
+   * trickle); full, it fires its special and empties, else it makes its basic attack.
+   */
+  async function clashEnemyTurn() {
+    for (const k of ZONES) {
+      const f = S.foes[k];
+      if (f.alive && f.burn > 0) {
+        const dmg = N.burnPerStack * f.burn;
+        f.burn--;
+        hitEnemy(k, dmg, 'burn');
+        render();
+        await wait(260);
+        if (checkEnd()) return;
+      }
+    }
+    await flushBanners();
+    for (const k of ZONES) {
+      const f = S.foes[k];
+      f.mana = f.alive ? chargeAfterTurn(f.mana, f.hits, CL!) : 0;
+      f.hits = 0;
+    }
+    render();
+    await wait(260);
+    for (const k of ZONES) {
+      const f = S.foes[k];
+      if (!f.alive || S.over) continue;
+      if (f.mana >= 100) await special(k);
+      else await strikeParty(k);
+      render();
+      if (checkEnd()) return;
+    }
+  }
+  /** Clash: the enemy lunges and the party takes its basic attack. */
+  async function strikeParty(k: Zone) {
+    const f = S.foes[k],
+      body = pods[k].querySelector('.er-ce-body')!;
+    await tw(body, { scale: 0.97, y: 4, duration: 0.14, ease: 'power1.out' });
+    await tw(body, { scale: 1.1, y: -6, duration: 0.16, ease: 'power3.in' });
+    gsap.to(body, { scale: 1, y: 0, duration: 0.35, ease: 'power2.out' });
+    clawFx(k);
+    hurt(basicAttack(f.def!, f.hp, f.max));
+    await wait(320);
+  }
+  /** A slash of the enemy's colour across the party bar. */
+  function clawFx(k: Zone) {
+    const [x0] = foeXY(k),
+      [hx, hy] = appXY(heroBar),
+      C = COL[S.foes[k].def!.element];
+    void slash(hx - 90 + (x0 - hx) * 0.2, hy - 26, hx + 90 + (x0 - hx) * 0.2, hy + 14, 1, 0.14, 0.6, C[0], true);
+  }
+  /** Clash: the enemy's special: its name over her, a bigger lunge and a shake, then its effect. */
+  async function special(k: Zone) {
+    const f = S.foes[k],
+      D = f.def!,
+      sp = D.special,
+      el = pods[k],
+      body = el.querySelector('.er-ce-body')!;
+    f.mana = 0;
+    banner(esc(sp.name), esc(D.name) + ' · ' + esc(sp.text));
+    el.classList.add('er-ce-casting');
+    tone(180, 0.5, 'sawtooth', 0.06, 0.5);
+    await tw(body, { scale: 0.94, y: 6, duration: 0.3, ease: 'power1.out' });
+    await tw(body, { scale: 1.18, y: -10, duration: 0.2, ease: 'power3.in' });
+    gsap.to(body, { scale: 1, y: 0, duration: 0.45, ease: 'power2.out' });
+    el.classList.remove('er-ce-casting');
+    shake();
+    if (sp.dmg) {
+      clawFx(k);
+      hurt(sp.dmg);
+    }
+    if (sp.curse) await curse(sp.curse, appXY(body));
+    if (sp.allyCharge)
+      for (const z of ZONES) {
+        const o2 = S.foes[z];
+        if (z === k || !o2.alive) continue;
+        o2.mana = Math.min(100, o2.mana + sp.allyCharge);
+        gsap.fromTo(pods[z].querySelector('.er-ce-mana'), { scale: 1.4 }, { scale: 1, duration: 0.4 });
+      }
+    render();
+    await wait(450);
+  }
+  /** Runes picked by the seeded RNG fly from the enemy and become skulls. */
+  async function curse(n: number, [sx, sy]: [number, number]) {
+    const pool: number[] = [];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (isRune(type(r, c))) pool.push(key(r, c));
+    const picks: number[] = [];
+    for (let i = 0; i < n && pool.length; i++) picks.push(pool.splice(rand(pool.length), 1)[0]);
+    await Promise.all(
+      picks.map((k2, i) => {
+        const [r, c] = rc(k2),
+          [x, y] = cellXY(r, c);
+        const p = document.createElement('img');
+        p.className = 'er-proj';
+        p.src = IMG.skull;
+        fx.appendChild(p);
+        gsap.set(p, { x: sx, y: sy, scale: 0.4 });
+        return tw(p, { x, y, scale: 1, duration: 0.45, delay: i * 0.08, ease: 'power2.inOut' }).then(() => {
+          p.remove();
+          tile(r, c).el.remove();
+          grid[r][c] = makeTile('skull', r, c);
+          gsap.from(tile(r, c).el, { scale: 1.6, opacity: 0, duration: 0.25 });
+        });
+      }),
+    );
+    await wait(250);
   }
   async function act(k: Zone) {
     const V = S.foes.vexa;
@@ -1656,7 +2052,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       rune = t.rune || 'ruby',
       ch = t.charge;
     let tgt: Zone = target || S.lock || zone(c);
-    if (!S.foes[tgt].alive) tgt = 'vexa';
+    if (!S.foes[tgt].alive) tgt = liveZone(tgt);
     const [x0, y0] = cellXY(r, c);
     gsap.to(t.el, { scale: 0, opacity: 0, duration: 0.2, onComplete: () => t.el.remove() });
     grid[r][c] = null;
@@ -2516,15 +2912,21 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         }).then(() => {
           ring(fx2, fy2, 'rgba(170,215,255,1)', 4, 10);
           impactFx('ward', fx2, fy2, 2);
-          S.foes[k].cd += 1;
+          if (CL) S.foes[k].mana = Math.round(S.foes[k].mana * (1 - CL.wallDrain));
+          else S.foes[k].cd += 1;
           render();
-          const badge = k === 'vexa' ? $('.er-vexa-cd') : pods[k].querySelector('.er-cd');
+          const badge = CL
+            ? pods[k].querySelector('.er-ce-mana')
+            : k === 'vexa'
+              ? $('.er-vexa-cd')
+              : pods[k].querySelector('.er-cd');
           gsap.fromTo(badge, { scale: 1.9 }, { scale: 1, duration: 0.45, ease: 'back.out(3)' });
           tone(620, 0.15, 'triangle', 0.08);
         });
       }),
     );
-    banner('Foes stalled', 'Every foe waits one more turn');
+    if (CL) banner('Foes drained', `Every enemy loses ${Math.round(CL.wallDrain * 100)}% of its charge`);
+    else banner('Foes stalled', 'Every foe waits one more turn');
     await wait(900);
     wall.fade = true;
   }
@@ -2778,7 +3180,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       const lx = $('.er-lanes').getBoundingClientRect().left - a.left,
         rel = (ux - lx) / (s * COLS);
       k = rel < 2 / 7 ? 'left' : rel > 5 / 7 ? 'right' : 'vexa';
-      if (!S.foes[k].alive) k = 'vexa';
+      if (!S.foes[k].alive) k = liveZone(k);
     }
     down.aim = k;
     render();
@@ -2809,7 +3211,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       if (S.charge[id] >= 100) void power(id);
       else {
         const h = HEROES.find((x) => x.id === id)!;
-        banner(esc(h.power), esc(h.text) + ` · charges from ${h.rune === 'ward' ? 'shield' : h.rune} runes`);
+        const text = CL && h.id === 'garran' ? `+${N.wallArmor} armor, every enemy loses charge` : h.text;
+        banner(esc(h.power), esc(text) + ` · charges from ${h.rune === 'ward' ? 'shield' : h.rune} runes`);
       }
     }),
   );
@@ -2835,7 +3238,38 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const n = el.querySelector('.er-num');
     if (n && text != null) n.textContent = text;
   }
+  function renderClash() {
+    for (const k of ZONES) {
+      const f = S.foes[k],
+        p = pods[k];
+      setBar(p.querySelector('.er-ce-hp')!, f.hp / f.max, String(f.hp));
+      const mana = p.querySelector<HTMLElement>('.er-ce-mana')!;
+      mana.querySelector('i')!.style.transform = `scaleX(${f.mana / 100})`;
+      mana.classList.toggle('er-full', f.alive && f.mana >= 100);
+      const bb = p.querySelector<HTMLElement>('.er-ce-burn')!;
+      bb.hidden = !f.burn || !f.alive;
+      bb.textContent = `Burning ${f.burn}`;
+      p.querySelector<HTMLElement>('.er-ce-rage')!.hidden = !f.enraged || !f.alive;
+      p.classList.toggle('er-broken', !f.alive);
+      p.classList.toggle('er-locked', S.lock === k);
+    }
+  }
   function render() {
+    if (CL) renderClash();
+    else renderFoes();
+    setBar(heroBar, S.hp / S.maxHp, `${S.hp} / ${S.maxHp}`);
+    const armorEl = $('.er-armor');
+    armorEl.style.display = S.armor ? 'inline' : 'none';
+    armorEl.textContent = `◈ ${S.armor}`;
+    for (const h of HEROES) {
+      const b = $(`.er-hc[data-h=${h.id}]`),
+        cv = S.charge[h.id];
+      b.querySelector<HTMLElement>('.er-fill')!.style.transform = `scaleX(${cv / 100})`;
+      b.querySelector('.er-pct')!.textContent = cv >= 100 ? 'TAP' : Math.floor(cv) + '%';
+      b.classList.toggle('er-ready', cv >= 100);
+    }
+  }
+  function renderFoes() {
     const v = S.foes.vexa;
     setBar($('.er-vexa-bar'), v.hp / v.max, `${v.hp} / ${v.max}`);
     const w = wardsUp(),
@@ -2870,20 +3304,23 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       p.classList.toggle('er-locked', S.lock === k);
     }
     pods.vexa.classList.toggle('er-locked', S.lock === 'vexa');
-    setBar(heroBar, S.hp / S.maxHp, `${S.hp} / ${S.maxHp}`);
-    const armorEl = $('.er-armor');
-    armorEl.style.display = S.armor ? 'inline' : 'none';
-    armorEl.textContent = `◈ ${S.armor}`;
-    for (const h of HEROES) {
-      const b = $(`.er-hc[data-h=${h.id}]`),
-        cv = S.charge[h.id];
-      b.querySelector<HTMLElement>('.er-fill')!.style.transform = `scaleX(${cv / 100})`;
-      b.querySelector('.er-pct')!.textContent = cv >= 100 ? 'TAP' : cv + '%';
-      b.classList.toggle('er-ready', cv >= 100);
-    }
   }
   function result(won: boolean): BattleResult {
     const v = S.foes.vexa;
+    if (CL) {
+      const left = ZONES.reduce((n, k) => n + S.foes[k].hp, 0),
+        max = ZONES.reduce((n, k) => n + S.foes[k].max, 0);
+      return {
+        outcome: won ? 'win' : 'loss',
+        tier: battleTier(won, S.hp / S.maxHp, left / max),
+        hpLeft: S.hp,
+        maxHp: S.maxHp,
+        moves: S.moves,
+        enemyHpLeft: left,
+        enemyMaxHp: max,
+        enemies: ZONES.map((k) => ({ name: S.foes[k].name, hpLeft: S.foes[k].hp, maxHp: S.foes[k].max })),
+      };
+    }
     return {
       outcome: won ? 'win' : 'loss',
       tier: battleTier(won, S.hp / S.maxHp, v.hp / v.max),
@@ -2896,7 +3333,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   function checkEnd() {
     if (S.over) return true;
-    if (S.foes.vexa.hp <= 0) {
+    if (CL ? ZONES.every((k) => !S.foes[k].alive) : S.foes.vexa.hp <= 0) {
       S.over = true;
       later(() => endCard(true), 500);
       return true;
@@ -2913,7 +3350,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     o.onEnd(res);
     const tier = won ? (res.tier === 'critSuccess' ? 'Flawless victory' : 'Victory') : 'Defeat';
     if (won) {
-      gsap.to(boss, { opacity: 0.25, filter: 'grayscale(1)', duration: 1 });
+      if (!CL) gsap.to(boss, { opacity: 0.25, filter: 'grayscale(1)', duration: 1 });
       tone(523, 0.4);
       later(() => tone(784, 0.6), 200);
     }
@@ -2921,8 +3358,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const canContinue = o.hasContinue && (won || !o.mustWin);
     const canRetry = !o.hasContinue || o.allowRetry || (!won && o.mustWin);
     overlay.hidden = false;
-    overlay.innerHTML = `<div class="er-card"><h1>${won ? `${E} falls` : 'The party falls'}</h1><div class="er-tier">${tier}</div>
-    <div class="er-stats">${S.moves} moves · Party ${S.hp} / ${S.maxHp} HP${won ? '' : ` · ${E} ${S.foes.vexa.hp} HP left`}</div>
+    const fallen = CL ? 'The foes fall' : `${E} falls`,
+      left = CL ? `Foes ${res.enemyHpLeft} HP left` : `${E} ${S.foes.vexa.hp} HP left`;
+    overlay.innerHTML = `<div class="er-card"><h1>${won ? fallen : 'The party falls'}</h1><div class="er-tier">${tier}</div>
+    <div class="er-stats">${S.moves} moves · Party ${S.hp} / ${S.maxHp} HP${won ? '' : ` · ${left}`}</div>
     ${canContinue ? '<button class="er-btn er-continue-btn">Continue</button>' : ''}
     ${canRetry ? `<button class="er-btn${canContinue ? ' er-btn-quiet' : ''} er-again-btn">${won ? 'Fight again' : 'Try again'}</button>` : ''}</div>`;
     gsap.from(overlay.querySelector('.er-card'), { scale: 0.8, opacity: 0, duration: 0.35, ease: 'back.out(2)' });
@@ -2942,7 +3381,30 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       later(hideHint, 5000);
     }
   }
+  function clashIntro() {
+    overlay.hidden = false;
+    const cycle = ['blade', 'vial', 'ember', 'ruby', 'ward', 'blade'] as Rune[];
+    const ring = cycle
+      .map((r) => `<img class="er-cyc" src="${IMG[r]}" alt="${r}">`)
+      .join('<b class="er-cyc-arr">›</b>');
+    const charges = HEROES.map((h) => `${esc(h.name)} from ${RUNE_PLURAL[h.rune]}`);
+    overlay.innerHTML = `<div class="er-card er-clash-intro"><h1>${esc(o.introTitle)}</h1><p class="er-sub">${esc(o.introSub)}</p>
+    <ul>
+      <li><img src="${IMG.blade}" alt=""><span>Swipe to match 3 or more. Every rune flies up its column and strikes the enemy above it. Tap an enemy to aim every rune at it.</span></li>
+      <li><div class="er-cycle">${ring}</div><span>Each rune beats the next: a strong hit does double, a resisted one half. The rune on each enemy's card is her element.</span></li>
+      <li><img src="${IMG.vial}" alt=""><span>Shields also add armor and vials heal a little. Once an enemy falls, matches in her columns are open sky: no hit, but double charge.</span></li>
+      <li><img class="er-face-mini" src="${esc(HEROES[HEROES.length - 1].face)}" alt=""><span>Heroes charge from their rune (${charges.join(', ')}), rubies charge everyone. Tap a full portrait for the power.</span></li>
+      <li><div class="er-mini er-mini-stone">!</div><span>Every enemy hits the party each turn. Her bar fills from the matches that hit her; full, she fires her special.</span></li>
+      <li><div class="er-mini er-mini-zap">⚡</div><span>Match 4 for a lightning die, match 5 for the golden d20.</span></li>
+    </ul>
+    <button class="er-btn er-go-btn">Fight</button></div>`;
+    overlay.querySelector<HTMLElement>('.er-go-btn')!.addEventListener('click', () => {
+      o.onTutorialEnd();
+      void begin();
+    });
+  }
   function intro() {
+    if (CL) return clashIntro();
     overlay.hidden = false;
     const charges = HEROES.map((h) => `${esc(h.name)} from ${RUNE_PLURAL[h.rune]}`);
     const chargeLine =
@@ -2967,7 +3429,31 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     });
   }
   function freshFoe(f: FoeRules): Foe {
-    return { ...f, max: f.hp, cd: f.every + (N.foeDelay ?? 0), burn: 0, alive: true, enraged: false, next: 'lash' };
+    return {
+      ...f,
+      max: f.hp,
+      cd: f.every + (N.foeDelay ?? 0),
+      burn: 0,
+      alive: true,
+      enraged: false,
+      next: 'lash',
+      mana: 0,
+      hits: 0,
+    };
+  }
+  /** Clash: an enemy as a foe (its basic attack every turn). */
+  function freshEnemy(e: EnemyDef): Foe {
+    const f = freshFoe({
+      name: e.name,
+      hp: e.hp,
+      every: 1,
+      dmg: e.atk,
+      curse: 0,
+      rageEvery: 1,
+      rageDmg: e.rageAtk ?? e.atk,
+      rageCurse: 0,
+    });
+    return { ...f, def: e };
   }
   function start(first = false) {
     const F = N.foes;
@@ -2985,7 +3471,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       busy: false,
       over: false,
       queue: [],
-      foes: { left: freshFoe(F.left), vexa: freshFoe(F.vexa), right: freshFoe(F.right) },
+      foes: CL
+        ? { left: freshEnemy(CL.enemies[0]), vexa: freshEnemy(CL.enemies[1]), right: freshEnemy(CL.enemies[2]) }
+        : { left: freshFoe(F.left), vexa: freshFoe(F.vexa), right: freshFoe(F.right) },
     };
     if (!WARDS) {
       S.foes.left.alive = S.foes.right.alive = false;
@@ -2993,13 +3481,19 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
     overlay.hidden = true;
     gsap.set(boss, { opacity: 1, filter: 'none', scale: 1 });
-    if (WARDS) {
+    if (CL)
+      for (const k of ZONES) {
+        pods[k].classList.remove('er-broken', 'er-ce-raging');
+        gsap.set(pods[k].querySelector('.er-ce-fig'), { opacity: 1, y: 0, filter: 'none' });
+      }
+    else if (WARDS) {
       pods.left.classList.remove('er-broken');
       pods.right.classList.remove('er-broken');
     }
     sel = null;
     layout();
     buildBoard();
+    markSky();
     render();
     if (!first) {
       S.busy = true;
@@ -3110,7 +3604,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
 
   start(true);
   const afterCard = () => (o.intro ? intro() : void begin());
-  if (o.introCard && !reduce) foeCard(afterCard);
+  if (o.introCard && !reduce && !CL) foeCard(afterCard);
   else afterCard();
 
   return {

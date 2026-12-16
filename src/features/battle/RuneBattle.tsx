@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { rulesFor, type Difficulty, type FateId, type Rules } from '../engine';
+import { clashRulesFor, rulesFor, type Difficulty, type EnemyDef, type FateId, type Rules } from '../engine';
 import { mountBattle, type BattleHandle, type BattleResult, type FigureFraming } from './controller';
 import { partyFor, type HeroId, type PartyOverrides } from './heroes';
 import vexaImg from './assets/vexa.webp';
@@ -19,6 +19,13 @@ export interface RuneBattleProps {
   figureFraming?: FigureFraming;
   /** Her two wards (Ash and Hex) stand in front of her; false is the solo fight. Default true. */
   wards?: boolean;
+  /**
+   * 'clash': three enemies over the board, rune elements, every rune attacks (`docs/DESIGN.md`, Clash). Default
+   * 'classic', the approved Vexa fight. A host's own `rules` decide by their `clash` field instead.
+   */
+  mode?: 'classic' | 'clash';
+  /** Clash: the three enemies, left to right (default the Drowned, Vexa and Edda, `CLASH_ENEMIES`). */
+  enemies?: [EnemyDef, EnemyDef, EnemyDef];
   difficulty?: Difficulty;
   /** Every number, for a host that tunes the fight itself; wins over wards / difficulty. */
   rules?: Rules;
@@ -109,6 +116,8 @@ export function RuneBattle(props: RuneBattleProps) {
     stageImage,
     figureFraming = 'close',
     wards = true,
+    mode = 'classic',
+    enemies,
     difficulty = 'normal',
     rules,
     party,
@@ -140,6 +149,8 @@ export function RuneBattle(props: RuneBattleProps) {
     stageImage,
     figureFraming,
     wards,
+    mode,
+    enemies,
     difficulty,
     rules,
     party,
@@ -168,7 +179,11 @@ export function RuneBattle(props: RuneBattleProps) {
     if (!el) return;
     const s = JSON.parse(setup) as typeof props & { hasContinue: boolean; ownArt: boolean };
     const h = mountBattle(el, {
-      rules: s.rules ?? rulesFor({ wards: s.wards, difficulty: s.difficulty, enemyName: s.enemyName }),
+      rules:
+        s.rules ??
+        (s.mode === 'clash'
+          ? clashRulesFor({ difficulty: s.difficulty, enemies: s.enemies })
+          : rulesFor({ wards: s.wards, difficulty: s.difficulty, enemyName: s.enemyName })),
       heroes: partyFor(s.party, s.members),
       enemyName: s.enemyName!,
       enemyImage: s.enemyImage!,

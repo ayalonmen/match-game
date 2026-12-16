@@ -58,15 +58,16 @@ describe('clash charge', () => {
   });
   it('an enemy charges from hits and a trickle, capped at full', () => {
     expect(chargeAfterTurn(0, 0, C)).toBe(5);
-    expect(chargeAfterTurn(20, 3, C)).toBe(55);
+    expect(chargeAfterTurn(20, 3, C)).toBe(20 + 3 * C.chargePerHit + C.chargeTrickle);
     expect(chargeAfterTurn(90, 2, C)).toBe(100);
   });
   it('the centre enemy enrages under half health', () => {
     const v = CLASH_ENEMIES[1];
-    expect(basicAttack(v, v.hp, v.hp)).toBe(9);
-    expect(basicAttack(v, v.hp / 2, v.hp)).toBe(12);
+    expect(basicAttack(v, v.hp, v.hp)).toBe(v.atk);
+    expect(basicAttack(v, v.hp / 2, v.hp)).toBe(v.rageAtk);
     const g = CLASH_ENEMIES[0];
-    expect(basicAttack(g, 1, g.hp)).toBe(6);
+    expect(g.rageAtk).toBeUndefined();
+    expect(basicAttack(g, 1, g.hp)).toBe(g.atk);
   });
 });
 
@@ -81,9 +82,10 @@ describe('clash rules', () => {
     expect(V.clash).toBeUndefined();
   });
   it('difficulty scales the enemies', () => {
-    const hard = clashRulesFor({ difficulty: 'hard' }).clash!.enemies[1];
-    expect(hard.hp).toBe(1000);
-    expect(hard.atk).toBe(Math.round(9 * 1.15));
-    expect(hard.special.dmg).toBe(Math.round(32 * 1.15));
+    const hard = clashRulesFor({ difficulty: 'hard' }).clash!.enemies[1],
+      v = CLASH_ENEMIES[1];
+    expect(hard.hp).toBe(Math.round(v.hp * 1.25));
+    expect(hard.atk).toBe(Math.round(v.atk * 1.15));
+    expect(hard.special.dmg).toBe(Math.round(v.special.dmg! * 1.15));
   });
 });
