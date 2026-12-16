@@ -12,6 +12,7 @@ import {
   findGroups,
   key,
   shardCells,
+  soak,
   COLS,
   ROWS,
   type TypeGrid,
@@ -140,5 +141,13 @@ describe('clash waves', () => {
   it('puts the side enemies over 3 columns each, then the centre one over 5', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map((c) => clashSlot(c, 1))).toEqual([0, 0, 0, 1, 2, 2, 2]);
     expect([0, 1, 2, 3, 4, 5, 6].map((c) => clashSlot(c, 2))).toEqual([0, 1, 1, 1, 1, 1, 2]);
+  });
+});
+
+describe('clash armor', () => {
+  it('takes hits first, then the rest goes to her health', () => {
+    expect(soak(50, 100, 30)).toEqual({ armor: 20, hp: 100 });
+    expect(soak(20, 100, 30)).toEqual({ armor: 0, hp: 90 });
+    expect(soak(0, 5, 30)).toEqual({ armor: 0, hp: 0 });
   });
 });

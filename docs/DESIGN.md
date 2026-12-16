@@ -153,6 +153,12 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   card and a ring flares; Twin Talons fires twice in a row, Cinder Pounce two at once, Soul Lash sweeps two broad
   slashes across the whole party row with a red flash. Rebalanced with the sim: Percher and Prowler 445 HP, 9 a hit;
   Duelist 680 HP, 15 (20 enraged). Normal 49% (4,000 fights), easy 98%, hard 9%, brutal 1%.
+- Boss armor (2026-12-16, Hadar: "add this armor for the boss, devide part of her hp for it, as you hit it it
+  shatters and then you hit her"): `EnemyDef.armor` takes hits before health (`soak`). The Duelist's 680 is split
+  272 armor (40%) and 408 health, so the total and the balance are unchanged (normal still 49%). A violet bar over her
+  health shows it. Hadar's five pieces (`EnemySprite.armor`, 7-frame shatter strips) sit over her sprite; one breaks
+  each time the bar passes a fifth (bracers, greaves, then the cuirass), with a burst of violet shards. Her enrage
+  still keys on her health alone.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

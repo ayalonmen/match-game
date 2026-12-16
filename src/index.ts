@@ -27,6 +27,7 @@ export {
   FACTION_NAME,
   attackOnHero,
   specialTargets,
+  soak,
   type Faction,
   CLASH_WAVES,
   clashSlot,

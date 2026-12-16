@@ -3,6 +3,7 @@ import { COLS, ROWS, RUNES, findGroups, hasMoves, key, newBoard, rc, swapCells }
 import {
   attackOnHero,
   basicAttack,
+  soak,
   specialTargets,
   chargeAfterTurn,
   chargePerRune,
@@ -71,6 +72,7 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
     def: e,
     hp: e.hp,
     max: e.hp,
+    armor: e.armor ?? 0,
     cd: e.every + (N.foeDelay ?? 0),
     mana: 0,
     hits: 0,
@@ -85,7 +87,9 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
   const hurtFoe = (i: number, d: number) => {
     const f = foes[i];
     if (!f.alive) return;
-    f.hp = Math.max(0, f.hp - Math.max(1, Math.round(d)));
+    const r = soak(f.armor, f.hp, Math.max(1, Math.round(d)));
+    f.armor = r.armor;
+    f.hp = r.hp;
     if (f.hp === 0) {
       f.alive = false;
       f.burn = 0;
@@ -345,6 +349,7 @@ export function scaleEnemies(N: Rules, k: number): Rules {
       enemies: C.enemies.map((e) => ({
         ...e,
         hp: s(e.hp)!,
+        armor: s(e.armor),
         atk: s(e.atk)!,
         rageAtk: s(e.rageAtk),
         special: { ...e.special, dmg: s(e.special.dmg) },

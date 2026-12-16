@@ -5,6 +5,11 @@ import ghoulImg from './assets/drowned-ghoul.webp';
 import ghoulArt from './assets/drowned-ghoul-art.webp';
 import duelistSheet from './assets/velvet-duelist.webp';
 import moonHall from './assets/moon-hall.webp';
+import cuirass from './assets/armor/moonstone-cuirass.webp';
+import swordBracer from './assets/armor/sword-arm-bracer.webp';
+import hipBracer from './assets/armor/hip-arm-bracer.webp';
+import rapierGreave from './assets/armor/rapier-side-greave.webp';
+import farGreave from './assets/armor/far-side-greave.webp';
 import percherSheet from './assets/ash-percher.webp';
 import prowlerSheet from './assets/ember-prowler.webp';
 
@@ -21,7 +26,24 @@ const clash = q.has('clash');
 const [percher, duelist, prowler] = CLASH_ENEMIES;
 const clashEnemies: [EnemyDef, EnemyDef, EnemyDef] = [
   { ...percher, sprite: { src: percherSheet, cols: 6, rows: 4, aspect: 360 / 290, base: 0.94 } },
-  { ...duelist, sprite: { src: duelistSheet, cols: 6, rows: 4, aspect: 480 / 348, base: 0.6 } },
+  {
+    ...duelist,
+    sprite: {
+      src: duelistSheet,
+      cols: 6,
+      rows: 4,
+      aspect: 480 / 348,
+      base: 0.6,
+      // Hadar's armor sheets, placed over her own (bracers first, then greaves, the cuirass last)
+      armor: [
+        { src: swordBracer, frames: 7, box: [32.14, 32.76, 12.49, 40.26] },
+        { src: hipBracer, frames: 7, box: [51.63, 31.9, 14.01, 40.04] },
+        { src: rapierGreave, frames: 7, box: [34.23, 58.71, 15.06, 52.3] },
+        { src: farGreave, frames: 7, box: [49.6, 59.99, 14.3, 47.87] },
+        { src: cuirass, frames: 7, box: [44.85, 24.3, 14.7, 36.93] },
+      ],
+    },
+  },
   { ...prowler, sprite: { src: prowlerSheet, cols: 6, rows: 4, aspect: 360 / 290, base: 0.94 } },
 ];
 

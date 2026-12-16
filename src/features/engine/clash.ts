@@ -124,6 +124,11 @@ export interface EnemyDef {
   figureHurt?: string;
   /** A painting, shown in an arched frame when there is no cutout. */
   portrait?: string;
+  /**
+   * Armor over her health (2026-12-16, Hadar: "add this armor for the boss, devide part of her hp for it, as you hit it
+   * it shatters and then you hit her"): hits take it down first, then her health. Unset: none.
+   */
+  armor?: number;
   /** An animated cutout: a sheet of `cols` x `rows` frames (transparent), played left to right, top to bottom, in a
    * loop. `aspect` is one frame's width over its height. Wins over `figure`. */
   sprite?: EnemySprite;
@@ -138,6 +143,11 @@ export interface EnemySprite {
   fps?: number;
   /** The width of her platform over the frame's width (default 1): she is sized so it spans her columns. */
   base?: number;
+  /**
+   * Her armor pieces, worn over the sprite, in the order they break as her armor goes down: each a strip of `frames`
+   * shatter frames (the first intact) and its box over the sprite frame, in percent [left, top, width, height].
+   */
+  armor?: { src: string; frames: number; box: [number, number, number, number] }[];
 }
 
 export interface ClashRules {
@@ -187,7 +197,8 @@ export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
     name: 'Duelist',
     title: 'Velvet Duelist',
     element: 'blade',
-    hp: 680,
+    hp: 408,
+    armor: 272,
     atk: 15,
     every: 3,
     rageAtk: 20,
@@ -242,6 +253,7 @@ export function clashRulesFor(opts: ClashOptions = {}): Rules {
   const enemies = (opts.enemies ?? CLASH_ENEMIES).map((e) => ({
     ...e,
     hp: Math.round(e.hp * d.hp),
+    armor: e.armor == null ? undefined : Math.round(e.armor * d.hp),
     atk: dmg(e.atk)!,
     rageAtk: dmg(e.rageAtk),
     special: { ...e.special, dmg: dmg(e.special.dmg) },
@@ -293,6 +305,12 @@ export const chargePerRune = (rune: Rune, C: ClashRules): number =>
 /** An enemy's charge after the player's move: what it had, the runes that hit it and the trickle. */
 export function chargeAfterTurn(charge: number, tiles: number, C: ClashRules): number {
   return Math.min(100, charge + tiles * C.chargePerTile + C.chargeTrickle);
+}
+
+/** A hit on an enemy: armor takes it first, the rest goes to her health. */
+export function soak(armor: number, hp: number, dmg: number): { armor: number; hp: number } {
+  const a = Math.min(armor, dmg);
+  return { armor: armor - a, hp: Math.max(0, hp - (dmg - a)) };
 }
 
 /** The enemy's basic attack now: enraged under half health when it has a rage attack. */
