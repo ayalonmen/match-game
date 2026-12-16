@@ -572,7 +572,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const heroOf = (t: Rune) => HEROES.find((h) => h.rune === t);
   /** Clash: the runes a hero in the party fights with (any other rune hits for `unfieldedAtk`). */
   const FIELDED_ALL = new Set<Rune>(HEROES.map((h) => h.rune));
-  const up = (h: Hero) => !CL || (S.hh[h.id] ?? 0) > 0;
+  const up = (h: HeroDef) => !CL || (S.hh[h.id] ?? 0) > 0;
   /** The runes whose hero still fights (Clash: a fallen hero's runes hit for 1, like a hero who isn't in the party). */
   const FIELDED = { has: (t: Rune) => (CL ? HEROES.some((h) => h.rune === t && up(h)) : FIELDED_ALL.has(t)) };
   /** Clash: the board drops upward. */
@@ -1206,7 +1206,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       } else hit(z, byZone[z]!, m >= 2 ? 'crit' : 'dmg');
     }
     if (heal) {
-      const real = gain(Math.round(heal));
+      gain(Math.round(heal));
       const [x, y] = appXY(heroBar);
       float('+' + Math.round(heal), 'heal', x, y - 16);
     }
@@ -1256,7 +1256,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   function skullHeal(n: number) {
     const h = (N.skullHeal ?? 0) * n;
     if (!h) return;
-    const real = gain(h);
+    gain(h);
     const [x, y] = appXY(heroBar);
     float('+' + h, 'heal', x, y - 16);
   }
@@ -1340,8 +1340,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     } else if (t === 'vial') {
       const d = (dest = appXY(heroBar));
       apply = () => {
-        const h = N.vial * n * m,
-          real = gain(Math.round(h));
+        const h = N.vial * n * m;
+        gain(Math.round(h));
         float('+' + Math.round(h), 'heal', d[0], d[1] - 16);
         impactFx(t, d[0], d[1], ks);
       };
@@ -1806,7 +1806,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
    * Clash targeting (2026-12-16, Hadar: "each enemy attack a different hero each time, what should be the logic"):
    * each attack picks a living hero at random (seeded), never the one this enemy hit last while another stands.
    */
-  function pickHero(k: Zone): Hero {
+  function pickHero(k: Zone): HeroDef {
     const live = HEROES.filter(up);
     const fresh = live.filter((h) => h.id !== S.lastTarget[k]);
     const pool = fresh.length ? fresh : live;
@@ -3293,7 +3293,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         i * 8,
       );
     await wait(550);
-    const real = gain(N.herbs);
+    gain(N.herbs);
     float('+' + N.herbs, 'heal', bx + bar.width / 2, by - 16);
     emit({ x: bx + bar.width / 2, y: by + 6, size: bar.width * 0.4, decay: 0.05, col: 'rgba(120,255,140,1)' });
     gsap.fromTo(heroBar, { scaleY: 1.6 }, { scaleY: 1, duration: 0.4, ease: 'back.out(3)' });
