@@ -718,6 +718,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       above = (59 / 969) * ROWS,
       below = (87 / 969) * ROWS;
     s = Math.floor(Math.min(app.clientWidth - 8, 480) / visW);
+    // Clash: size the cards to the widest board first, so the room left for the board counts them
+    if (CL) $('.er-party').style.width = s * COLS + 'px';
     // the stage keeps at least 30% of the screen (170px minimum) so the enemy stays in view
     const room = app.clientHeight - heroBox.offsetHeight - Math.max(170, app.clientHeight * 0.33);
     if (room < s * (ROWS + above + below)) s = Math.max(34, Math.floor(room / (ROWS + above + below)));
@@ -732,6 +734,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     boardFrame.style.top = board.offsetTop - FR.top * (fw * (1199 / 1312)) + 'px';
     slots.style.gridTemplateColumns = `repeat(${COLS},1fr)`;
     if (!slots.children.length) for (let i = 0; i < COLS * ROWS; i++) slots.appendChild(document.createElement('div'));
+    // Clash: the hero cards span the board's width (2026-12-16, Hadar: "make the heroes icons a bit bigger to fit the board")
+    if (CL) $('.er-party').style.width = s * COLS + 'px';
     const lanes = $(CL ? '.er-cx' : '.er-lanes');
     lanes.style.width = s * COLS + 'px';
     lanes.style.marginLeft = -(s * COLS) / 2 + 'px';
@@ -1208,7 +1212,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (heal) {
       gain(Math.round(heal));
       const [x, y] = appXY(heroBar);
-      float('+' + Math.round(heal), 'heal', x, y - 16);
+      if (!CL) float('+' + Math.round(heal), 'heal', x, y - 16);
     }
     if (armor) {
       const before = S.armor;
@@ -1258,7 +1262,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (!h) return;
     gain(h);
     const [x, y] = appXY(heroBar);
-    float('+' + h, 'heal', x, y - 16);
+    if (!CL) float('+' + h, 'heal', x, y - 16);
   }
   async function orbGroup(g: Group, gi: number, m: number, ks: number, spawn?: Spawn) {
     const t = g.t,
@@ -1342,7 +1346,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       apply = () => {
         const h = N.vial * n * m;
         gain(Math.round(h));
-        float('+' + Math.round(h), 'heal', d[0], d[1] - 16);
+        if (!CL) float('+' + Math.round(h), 'heal', d[0], d[1] - 16);
         impactFx(t, d[0], d[1], ks);
       };
     } else {
@@ -3294,7 +3298,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       );
     await wait(550);
     gain(N.herbs);
-    float('+' + N.herbs, 'heal', bx + bar.width / 2, by - 16);
+    if (!CL) float('+' + N.herbs, 'heal', bx + bar.width / 2, by - 16);
     emit({ x: bx + bar.width / 2, y: by + 6, size: bar.width * 0.4, decay: 0.05, col: 'rgba(120,255,140,1)' });
     gsap.fromTo(heroBar, { scaleY: 1.6 }, { scaleY: 1, duration: 0.4, ease: 'back.out(3)' });
     render();
@@ -3519,6 +3523,44 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   pods.left.addEventListener('click', () => lockOn('left'));
   pods.right.addEventListener('click', () => lockOn('right'));
   pods.vexa.addEventListener('click', () => lockOn('vexa'));
+  /**
+   * Clash: a ready hero burns: sparks of her own colour rise off her card's edges, every few frames
+   * (2026-12-16, Hadar: "make a burning effect around them instead of growing in size. each flames by the hero own color").
+   */
+  const FLAME: Record<string, string[]> = {
+    kael: ['rgba(255,90,90,1)', 'rgba(255,190,150,1)', 'rgba(200,30,40,1)'],
+    garran: ['rgba(111,183,255,1)', 'rgba(200,230,255,1)', 'rgba(40,110,220,1)'],
+    mara: ['rgba(255,160,60,1)', 'rgba(255,230,140,1)', 'rgba(230,80,20,1)'],
+    elin: ['rgba(111,224,138,1)', 'rgba(210,255,190,1)', 'rgba(40,160,70,1)'],
+  };
+  let flameTick = 0;
+  function burnReady() {
+    if (dead || !CL || reduce || !S || flameTick++ % 3) return;
+    const a = app.getBoundingClientRect();
+    for (const h of HEROES) {
+      if (S.charge[h.id] < 100 || !up(h)) continue;
+      const b = heroCard(h.id).getBoundingClientRect(),
+        C = FLAME[h.id] ?? COL.ember;
+      for (let i = 0; i < 5; i++) {
+        // along the top edge and up both sides
+        const side = Math.random();
+        const x = side < 0.5 ? b.left + Math.random() * b.width : side < 0.75 ? b.left + 2 : b.right - 2,
+          y = side < 0.5 ? b.top + 4 : b.top + Math.random() * b.height * 0.9;
+        emit({
+          x: x - a.left,
+          y: y - a.top,
+          vx: (Math.random() - 0.5) * 0.6,
+          vy: -1.2 - Math.random() * 1.6,
+          drag: 0.97,
+          decay: 0.03 + Math.random() * 0.025,
+          size: 5 + Math.random() * 6,
+          grow: -0.12,
+          col: C[(Math.random() * C.length) | 0],
+        });
+      }
+    }
+  }
+  if (CL) gsap.ticker.add(burnReady);
   const party = $('.er-party');
   party.style.setProperty('--n', String(HEROES.length));
   party.innerHTML = HEROES.map(
@@ -3983,6 +4025,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   return {
     destroy() {
       dead = true;
+      gsap.ticker.remove(burnReady);
       ro?.disconnect();
       timers.forEach((id) => clearTimeout(id));
       timers.clear();

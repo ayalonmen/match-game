@@ -2263,3 +2263,140 @@ div.er-ce-flash:not(.er-ce-sprite) {
   border: 1px solid #ffb43c;
   box-shadow: 0 0 10px rgba(255, 140, 40, 0.7);
 }
+
+/* Clash (2026-12-16, Hadar: "remove the full party hp bar - make the heroes icons a bit bigger to fit the board"):
+   each hero's own bar is on her card; the cards fill the board's width. Shield Wall's armor stays as a chip. */
+.er-clash .er-party-top {
+  height: 0;
+  justify-content: flex-end;
+  position: relative;
+  z-index: 3;
+}
+.er-clash .er-hero-name,
+.er-clash .er-hero-bar {
+  visibility: hidden;
+}
+.er-clash .er-hero-bar {
+  height: 0;
+}
+.er-clash .er-armor {
+  transform: translateY(-14px);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+}
+.er-clash .er-party {
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 auto;
+  max-width: 100%;
+}
+.er-clash .er-hc .er-nm {
+  font-size: 14px;
+}
+.er-clash .er-hc .er-pw {
+  font-size: 9px;
+}
+/* ready: flames of her own colour lick up around the card, in place of the pulse (Hadar: "make a burning effect
+   around them instead of growing in size. each flames by the hero own color") */
+.er-clash .er-hc.er-ready {
+  animation: none;
+  filter: drop-shadow(0 0 6px var(--hc));
+}
+.er-clash .er-hc::before,
+.er-clash .er-hc::after {
+  content: '';
+  position: absolute;
+  left: -18%;
+  right: -18%;
+  top: -14%;
+  bottom: -5%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  border-radius: 40% 40% 18% 18% / 50% 50% 12% 12%;
+  background:
+    radial-gradient(18% 40% at 20% 75%, #fff8 0%, transparent 70%),
+    radial-gradient(16% 46% at 50% 70%, #fff9 0%, transparent 70%),
+    radial-gradient(18% 40% at 80% 75%, #fff8 0%, transparent 70%),
+    radial-gradient(60% 70% at 50% 85%, var(--hc) 0%, color-mix(in srgb, var(--hc) 60%, transparent) 45%, transparent 75%),
+    repeating-linear-gradient(90deg, var(--hc) 0 9%, color-mix(in srgb, var(--hc2) 70%, transparent) 9% 18%);
+  -webkit-mask: radial-gradient(70% 62% at 50% 60%, #000 55%, transparent 100%);
+  mask: radial-gradient(70% 62% at 50% 60%, #000 55%, transparent 100%);
+  filter: blur(3px);
+  mix-blend-mode: screen;
+}
+.er-clash .er-hc.er-ready::before {
+  opacity: 0.95;
+  animation: er-flame-a 0.42s ease-in-out infinite alternate;
+}
+.er-clash .er-hc.er-ready::after {
+  opacity: 0.95;
+  left: -6%;
+  right: -6%;
+  top: -26%;
+  bottom: 90%;
+  border-radius: 0;
+  filter: blur(1.5px);
+  /* tongues of flame licking up over the card's top */
+  background:
+    radial-gradient(9% 60% at 8% 100%, var(--hc) 0%, transparent 70%),
+    radial-gradient(8% 75% at 24% 100%, #fff6 0%, var(--hc) 25%, transparent 70%),
+    radial-gradient(10% 90% at 42% 100%, var(--hc) 0%, transparent 70%),
+    radial-gradient(8% 70% at 58% 100%, #fff6 0%, var(--hc) 25%, transparent 70%),
+    radial-gradient(10% 85% at 76% 100%, var(--hc) 0%, transparent 70%),
+    radial-gradient(9% 60% at 93% 100%, var(--hc) 0%, transparent 70%);
+  -webkit-mask: none;
+  mask: none;
+  animation: er-flame-b 0.31s ease-in-out infinite alternate;
+}
+@keyframes er-flame-a {
+  from {
+    transform: scale(1, 0.94) skewX(-3deg);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.04, 1.06) skewX(3deg);
+    opacity: 1;
+  }
+}
+@keyframes er-flame-b {
+  from {
+    transform: scale(0.96, 1.08) skewX(4deg) translateY(2px);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.02, 0.92) skewX(-4deg) translateY(-3px);
+    opacity: 0.85;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-clash .er-hc.er-ready::before,
+  .er-clash .er-hc.er-ready::after {
+    animation: none;
+  }
+}
+/* the combo word, louder (Hadar: "add more color to the word ... replace with COMBO") */
+.er-clash .er-cb-n small {
+  font-size: 30px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.er-clash .er-cb-n {
+  font-size: 50px;
+  background: none;
+  -webkit-text-fill-color: #ffd84a;
+  color: #ffd84a;
+  -webkit-text-stroke: 2px #5a1204;
+  paint-order: stroke fill;
+  filter: none;
+  text-shadow:
+    0 3px 0 #5a1204,
+    0 0 12px rgba(255, 120, 30, 1),
+    0 0 26px rgba(255, 60, 20, 0.8);
+}
+.er-clash .er-cb-n small {
+  -webkit-text-fill-color: #ff9a2e;
+  color: #ff9a2e;
+}

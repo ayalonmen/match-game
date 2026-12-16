@@ -132,6 +132,11 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
     another stands. A special hits every living hero for half its damage. Armor (Shield Wall) still guards everyone.
   - The combo's ATTACK xm sits in a gold-edged pill on a dark backing and stays up 1.8s ("cant see the damage
     multiplier").
+- Party row (2026-12-16, Hadar: "remove the full party hp bar - make the heroes icons a bit bigger to fit the board.
+  add more color to the word ... COMBO. when the heroes are ready to activate make a burning effect around them
+  instead of growing in size. each flames by the hero own color"): Clash hides the party bar (Shield Wall's armor
+  stays as a chip), the four cards span the board's width, a ready card no longer pulses but burns (a flickering
+  aura and rising sparks in her own colour), and COMBO is bright gold-orange in a dark outline.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
