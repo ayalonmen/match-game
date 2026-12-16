@@ -23,6 +23,8 @@ export {
   CLASH_ENEMIES,
   CLASH_DEFAULTS,
   ELEMENT_CYCLE,
+  CLASH_WAVES,
+  clashSlot,
   type ClashRules,
   type EnemyDef,
   type EnemySprite,

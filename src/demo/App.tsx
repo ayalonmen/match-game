@@ -18,9 +18,9 @@ const clash = q.has('clash');
 // Clash's line-up with the demo's art (2026-12-16, Hadar's sprite sheets): each one idles on a 6 x 4 sheet of frames
 const [skirmisher, duelist, percher] = CLASH_ENEMIES;
 const clashEnemies: [EnemyDef, EnemyDef, EnemyDef] = [
-  { ...skirmisher, sprite: { src: skirmisherSheet, cols: 6, rows: 4, aspect: 480 / 371 } },
-  { ...duelist, sprite: { src: duelistSheet, cols: 6, rows: 4, aspect: 480 / 348 } },
-  { ...percher, sprite: { src: percherSheet, cols: 6, rows: 4, aspect: 1 } },
+  { ...skirmisher, sprite: { src: skirmisherSheet, cols: 6, rows: 4, aspect: 480 / 371, base: 0.94 } },
+  { ...duelist, sprite: { src: duelistSheet, cols: 6, rows: 4, aspect: 480 / 348, base: 0.6 } },
+  { ...percher, sprite: { src: percherSheet, cols: 6, rows: 4, aspect: 1, base: 0.93 } },
 ];
 
 export function App() {
@@ -32,7 +32,7 @@ export function App() {
         stageImage={ghoulArt}
         difficulty={difficulty}
         seed={seed}
-        introSub="Three foes"
+        introSub="Two waves"
         tutorial={!q.has('notut')}
         devTools={q.has('dev')}
         members={q.has('party') ? (q.get('party')!.split(',').filter(Boolean) as HeroId[]) : undefined}

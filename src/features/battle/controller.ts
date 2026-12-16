@@ -36,6 +36,7 @@ import {
   beats,
   beatenBy,
   clashForge,
+  clashSlot,
   shardCells,
   type Affinity,
   type ClashRules,
@@ -191,6 +192,8 @@ export interface State {
   foes: Record<Zone, Foe>;
   /** Blade matches left that strike harder (Fury Draught). */
   fury: number;
+  /** Clash: the side enemies first, then the centre one alone. */
+  wave: 1 | 2;
 }
 interface Particle {
   x: number;
@@ -330,7 +333,7 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
         : art
           ? `<img class="er-ce-img er-ce-portrait" src="${esc(art)}" alt="${esc(e.name)}"><img class="er-ce-flash er-ce-portrait" src="${esc(art)}" alt="">`
           : `<div class="er-ce-img er-ce-sigil"><img src="${IMG[e.element]}" alt="${esc(e.name)}"></div><div class="er-ce-flash"></div>`;
-    return `<div class="er-ce er-el-${e.element}${sp ? ' er-ce-sp' : ''}" data-foe="${k}" role="button" aria-label="${esc(e.name)}: aim powers here">
+    return `<div class="er-ce er-el-${e.element}${sp ? ' er-ce-sp' : ''}" data-foe="${k}"${sp?.base ? ` style="--sp-base:${sp.base}"` : ''} role="button" aria-label="${esc(e.name)}: aim powers here">
       <div class="er-ce-fig"><div class="er-ce-body">${body}</div></div>
       <div class="er-ce-card">
         <div class="er-ce-top"><span class="er-ce-el" title="${RUNE_PLURAL[beatenBy(e.element)]} hit hard, ${RUNE_PLURAL[beats(e.element)]} are resisted"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span><span class="er-ce-cd" title="Turns until she attacks">${e.every}</span></div>
@@ -818,9 +821,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   /* ---------- targets ---------- */
   // Clash: a fallen enemy's column stays its own (open sky) unless a living enemy is locked
   function zone(c: number): Zone {
+    // Clash: runes always go up their own column (a tap aims only the powers), to whoever stands over it this wave
+    if (CL) return ZONES[clashSlot(c, S.wave)];
     const z: Zone = c <= 1 ? 'left' : c >= 5 ? 'right' : 'vexa';
-    // Clash: runes always go up their own column (a tap aims only the powers)
-    if (CL) return z;
     if (S.lock && S.foes[S.lock].alive) return S.lock;
     return S.foes[z].alive ? z : 'vexa';
   }
@@ -959,9 +962,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   function markSky() {
     const slotEls = [...slots.children] as HTMLElement[];
     slotEls.forEach((el, i) => {
-      const c = i % COLS,
-        z: Zone = c <= 1 ? 'left' : c >= 5 ? 'right' : 'vexa';
-      el.classList.toggle('er-sky', !!CL && !!S && !S.foes[z].alive);
+      el.classList.toggle('er-sky', !!CL && !!S && !S.foes[zone(i % COLS)].alive);
     });
   }
   function breakWard(k: Zone) {
@@ -3480,6 +3481,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   function checkEnd() {
     if (S.over) return true;
+    if (CL && S.wave === 1 && !S.foes.left.alive && !S.foes.right.alive && S.hp > 0) nextWave();
     if (CL ? ZONES.every((k) => !S.foes[k].alive) : S.foes.vexa.hp <= 0) {
       S.over = true;
       later(() => endCard(true), 500);
@@ -3491,6 +3493,34 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       return true;
     }
     return false;
+  }
+  /** Clash: both side enemies are down: the centre one steps in alone, over five columns. */
+  function nextWave() {
+    S.wave = 2;
+    S.lock = null;
+    const f = S.foes.vexa;
+    f.alive = true;
+    app.classList.add('er-wave2');
+    pods.vexa.classList.remove('er-broken');
+    const fig = pods.vexa.querySelector('.er-ce-fig')!;
+    if (reduce) gsap.set(fig, { opacity: 1, y: 0, scale: 1, filter: 'none' });
+    else
+      gsap.fromTo(
+        fig,
+        { opacity: 0, y: 30, scale: 0.85, filter: 'brightness(3) blur(4px)' },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          filter: 'brightness(1) blur(0px)',
+          duration: 0.9,
+          ease: 'power2.out',
+          delay: 0.4,
+        },
+      );
+    markSky();
+    S.queue.push([esc(f.name) + ' steps in', `${esc(f.def!.title ?? f.name)} stands alone over five columns`]);
+    render();
   }
   function endCard(won: boolean) {
     const res = result(won);
@@ -3537,9 +3567,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const charges = HEROES.map((h) => `${esc(h.name)} from ${RUNE_PLURAL[h.rune]}`);
     overlay.innerHTML = `<div class="er-card er-clash-intro"><h1>${esc(o.introTitle)}</h1><p class="er-sub">${esc(o.introSub)}</p>
     <ul>
+      <li><div class="er-mini er-mini-stone">2</div><span>Two waves: first the two side enemies, three columns each. When both fall, the one in the middle steps in alone over five columns.</span></li>
       <li><img src="${IMG.blade}" alt=""><span>Swipe to match 3 or more. Every rune flies straight up its column and hits the enemy above it, for its hero's attack (1 if no hero of that rune fights). Each combo adds 10%.</span></li>
       <li><div class="er-cycle">${ring}</div><span>Each rune beats the next: a strong hit does double, a resisted one half. The rune on each enemy's card is her element.</span></li>
-      <li><img src="${IMG.vial}" alt=""><span>Runes only attack: healing and armor come from the heroes' powers. Once an enemy falls, runes in her columns fly into open sky: no hit, double charge.</span></li>
+      <li><img src="${IMG.vial}" alt=""><span>Runes only attack: healing and armor come from the heroes' powers. Runes in a column with no enemy above it fly into open sky: no hit, double charge.</span></li>
       <li><img class="er-face-mini" src="${esc(HEROES[HEROES.length - 1].face)}" alt=""><span>Heroes charge from their rune (${charges.join(', ')}), rubies charge everyone. Tap an enemy to aim the powers, then a full portrait.</span></li>
       <li><div class="er-mini er-mini-stone">!</div><span>The number on each enemy is turns until she attacks. Her bar fills from the runes that hit her; full, she fires her special.</span></li>
       <li><div class="er-mini er-mini-zap">✚</div><span>Match 4 in a line for a cross rune (it clears its neighbours), 5 for a shard (it clears every rune of its kind). Match them to set them off.</span></li>
@@ -3618,6 +3649,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       busy: false,
       over: false,
       queue: [],
+      wave: 1,
       foes: CL
         ? { left: freshEnemy(CL.enemies[0]), vexa: freshEnemy(CL.enemies[1]), right: freshEnemy(CL.enemies[2]) }
         : { left: freshFoe(F.left), vexa: freshFoe(F.vexa), right: freshFoe(F.right) },
@@ -3628,12 +3660,15 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
     overlay.hidden = true;
     gsap.set(boss, { opacity: 1, filter: 'none', scale: 1 });
-    if (CL)
+    if (CL) {
       for (const k of ZONES) {
         pods[k].classList.remove('er-broken', 'er-ce-raging');
-        gsap.set(pods[k].querySelector('.er-ce-fig'), { opacity: 1, y: 0, filter: 'none' });
+        gsap.set(pods[k].querySelector('.er-ce-fig'), { opacity: 1, y: 0, scale: 1, filter: 'none' });
       }
-    else if (WARDS) {
+      // wave 1: the centre enemy waits off the board until both side enemies fall
+      S.foes.vexa.alive = false;
+      app.classList.remove('er-wave2');
+    } else if (WARDS) {
       pods.left.classList.remove('er-broken');
       pods.right.classList.remove('er-broken');
     }

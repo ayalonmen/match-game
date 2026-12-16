@@ -7,6 +7,7 @@ import {
   basicAttack,
   blastCells,
   clashForge,
+  clashSlot,
   findGroups,
   key,
   shardCells,
@@ -129,5 +130,12 @@ describe('clash rules', () => {
     expect(hard.hp).toBe(Math.round(v.hp * 1.25));
     expect(hard.atk).toBe(Math.round(v.atk * 1.15));
     expect(hard.special.dmg).toBe(Math.round(v.special.dmg! * 1.15));
+  });
+});
+
+describe('clash waves', () => {
+  it('puts the side enemies over 3 columns each, then the centre one over 5', () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map((c) => clashSlot(c, 1))).toEqual([0, 0, 0, 1, 2, 2, 2]);
+    expect([0, 1, 2, 3, 4, 5, 6].map((c) => clashSlot(c, 2))).toEqual([0, 1, 1, 1, 1, 1, 2]);
   });
 });

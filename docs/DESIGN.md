@@ -91,6 +91,13 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   one in the middle is 3 columns wide"); the left enemy is ruby and the centre one blade to match their art. Then
   ("I want them bigger ... as big as possible within the room we have") the cards stay in those columns while the
   figures grow past them and overlap, the sides drawn over the centre one's wings.
+- Two waves (2026-12-16, Hadar: "break the fight to two sections, one showing the left and right demons each on 3
+  colums size - make sure the size is by the size of the platform. After you kill both monsters you play against the
+  boss demon who is on 5 width in the middle. split the HP of the enemis - dont double it"). Wave 1: the left enemy
+  over columns 0-2 and the right one over 4-6; the middle column has no one over it (open sky). When both fall, the
+  centre enemy steps in over columns 1-5, with the outer two open sky (`clashSlot`). Each enemy keeps her own health
+  (294, 448, 294: 1036 in all, as before), so the fight's total is unchanged. A sprite's `base` (platform width over
+  frame width) sizes her so the platform spans her columns; on a short phone the stage's height caps her first.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

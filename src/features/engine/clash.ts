@@ -80,6 +80,8 @@ export interface EnemySprite {
   aspect: number;
   /** Frames a second (default 12). */
   fps?: number;
+  /** The width of her platform over the frame's width (default 1): she is sized so it spans her columns. */
+  base?: number;
 }
 
 export interface ClashRules {
@@ -224,3 +226,16 @@ export function chargeAfterTurn(charge: number, tiles: number, C: ClashRules): n
 export function basicAttack(e: Pick<EnemyDef, 'atk' | 'rageAtk'>, hp: number, max: number): number {
   return e.rageAtk != null && hp <= max / 2 ? e.rageAtk : e.atk;
 }
+
+/**
+ * The two waves (2026-12-16, Hadar: "break the fight to two sections"): first the left and right enemies, 3 columns
+ * each, then the centre one alone, 5 columns wide. Which enemy (0 left, 1 centre, 2 right) stands over column `c`;
+ * the enemy named for a column no one stands over is not in the fight, so its runes fly into open sky (wave 1: the
+ * middle column; wave 2: the two outer ones).
+ */
+export function clashSlot(c: number, wave: 1 | 2): 0 | 1 | 2 {
+  if (wave === 1) return c <= 2 ? 0 : c >= 4 ? 2 : 1;
+  return c <= 0 ? 0 : c >= 6 ? 2 : 1;
+}
+/** Which enemies fight in each wave. */
+export const CLASH_WAVES: readonly (readonly (0 | 1 | 2)[])[] = [[0, 2], [1]];

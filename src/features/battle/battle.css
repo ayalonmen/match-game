@@ -1643,17 +1643,26 @@
   pointer-events: auto;
   cursor: pointer;
 }
+/* two waves (2026-12-16, Hadar: "one showing the left and right demons each on 3 colums size ... After you kill both
+   monsters you play against the boss demon who is on 5 width in the middle") */
 .er-ce[data-foe='left'] {
   left: 0;
-  width: calc(100% * 2 / 7);
-}
-.er-ce[data-foe='vexa'] {
-  left: calc(100% * 2 / 7);
   width: calc(100% * 3 / 7);
 }
+.er-ce[data-foe='vexa'] {
+  left: calc(100% * 1 / 7);
+  width: calc(100% * 5 / 7);
+}
 .er-ce[data-foe='right'] {
-  left: calc(100% * 5 / 7);
-  width: calc(100% * 2 / 7);
+  left: calc(100% * 4 / 7);
+  width: calc(100% * 3 / 7);
+}
+.er-app:not(.er-wave2) .er-ce[data-foe='vexa'],
+.er-wave2 .er-ce:not([data-foe='vexa']) {
+  visibility: hidden;
+}
+.er-wave2 .er-ce:not([data-foe='vexa']) {
+  transition: visibility 0s 1s;
 }
 .er-ce.er-el-blade {
   --ec: #cfe2ff;
@@ -1995,40 +2004,17 @@ div.er-ce-flash {
   mix-blend-mode: screen;
   filter: blur(0.5px) brightness(1.3);
 }
-/* Clash (2026-12-16, Hadar: "use these sprite sheets ... make the center one bigger"): animated cutouts on their
-   stone bases, as in Empires & Puzzles. The two sides stand higher, the centre one lower and bigger, behind their
-   edges so her wings don't hide them. Each card sits under her base, in her own columns (2, 3 and 2 wide). The
-   figures are as big as the stage allows and overlap at the edges (Hadar: "I want them bigger ... as big as possible
-   within the room we have"). */
-.er-ce.er-ce-sp {
-  --card-at: 64px;
-  --fig-top: 0%;
-  --fig-gap: 44px;
-  --fig-w: 190%;
-  --fig-x: -6%;
-}
-.er-ce.er-ce-sp[data-foe='vexa'] {
-  --card-at: 2px;
-  --fig-gap: 46px;
-  --fig-w: 230%;
-  --fig-x: 0%;
-}
-.er-ce.er-ce-sp[data-foe='right'] {
-  --fig-x: 6%;
-}
+/* Clash (2026-12-16, Hadar's sprite sheets): animated cutouts on their stone bases, as in Empires & Puzzles, each
+   one's card under her base. Each is sized so her platform spans her columns ("make sure the size is by the size of
+   the platform"), unless the stage is too short for that. */
 .er-ce.er-ce-sp .er-ce-fig {
-  left: calc(50% - var(--fig-w) / 2 + var(--fig-x));
+  left: calc(50% - 50% / var(--sp-base, 1));
   right: auto;
-  width: var(--fig-w);
-  top: var(--fig-top);
+  width: calc(100% / var(--sp-base, 1));
+  top: 0;
   height: auto;
-  bottom: calc(var(--card-at) + var(--fig-gap));
+  bottom: 40px;
   container-type: size;
-  z-index: 1;
-}
-.er-ce.er-ce-sp[data-foe='left'] .er-ce-fig,
-.er-ce.er-ce-sp[data-foe='right'] .er-ce-fig {
-  z-index: 2;
 }
 .er-ce.er-ce-sp .er-ce-body {
   animation: none;
@@ -2037,14 +2023,11 @@ div.er-ce-flash {
 .er-ce.er-ce-sp .er-ce-card {
   position: absolute;
   left: 50%;
-  bottom: var(--card-at);
-  width: min(100%, 118px);
+  bottom: 2px;
+  width: min(100%, 140px);
   margin: 0;
   transform: translateX(-50%);
   z-index: 3;
-}
-.er-ce.er-ce-sp[data-foe='vexa'] .er-ce-card {
-  width: min(100%, 132px);
 }
 .er-ce.er-ce-sp .er-ce-chips {
   top: auto;
