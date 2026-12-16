@@ -4,3 +4,4 @@ export * from './board';
 export * from './dice';
 export * from './rules';
 export * from './fate';
+export * from './clash';

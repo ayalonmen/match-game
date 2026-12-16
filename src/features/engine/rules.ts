@@ -1,3 +1,5 @@
+import type { ClashRules } from './clash';
+
 /** Every number in a fight. The prototype's (approved 2026-11-25); difficulty scales the foes. */
 export interface FoeRules {
   name: string;
@@ -53,6 +55,8 @@ export interface Rules {
   startCharge?: number;
   /** Vexa's two wards: the Ash Ward hits the party, the Hex Ward curses runes. */
   wards: boolean;
+  /** Clash mode (`clashRulesFor`): three enemies, elements, every rune attacks. Unset: the Vexa fight. */
+  clash?: ClashRules;
   foes: { left: FoeRules; vexa: FoeRules; right: FoeRules };
 }
 
