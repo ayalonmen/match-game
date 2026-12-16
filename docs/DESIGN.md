@@ -123,6 +123,15 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   - Hit effects after Hadar's screenshot: a shaft of the rune's colour up its column, a white-gold burst where the
     hit lands (bigger on Strong!), a ring of her faction's colour flaring on the ground under her.
   - Combo banner: COMBO n over ATTACK xm (the +10% per cascade already in the rules).
+- Heroes' own health (2026-12-16, Hadar: "lets try splitting the HP between the heroes. one dies the rest continue on
+  alone. heal does all heroes. each enemy attack a different hero each time, what should be the logic behind it?"):
+  - The party's 182 is split evenly (46, 46, 45, 45), each on her card; the party bar shows the sum. A fallen hero
+    greys out, loses her charge and power, and her runes hit for 1. The fight is lost when all four fall.
+  - A heal gives every living hero the same share of her own health that it used to give the party.
+  - Targeting: each basic attack picks a living hero at random (seeded), never the one that enemy hit last while
+    another stands. A special hits every living hero for half its damage. Armor (Shield Wall) still guards everyone.
+  - The combo's ATTACK xm sits in a gold-edged pill on a dark backing and stays up 1.8s ("cant see the damage
+    multiplier").
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

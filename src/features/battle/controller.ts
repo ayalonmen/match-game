@@ -199,6 +199,12 @@ export interface State {
   fury: number;
   /** Clash: the side enemies first, then the centre one alone. */
   wave: 1 | 2;
+  /** Clash: each hero's own health (2026-12-16, Hadar: "splitting the HP between the heroes. one dies the rest continue
+   * on alone"); `hp` / `maxHp` are their sums. */
+  hh: Partial<Record<HeroId, number>>;
+  hhMax: Partial<Record<HeroId, number>>;
+  /** Clash: the hero each enemy hit last, so she picks another next time. */
+  lastTarget: Partial<Record<Zone, HeroId>>;
 }
 interface Particle {
   x: number;
@@ -565,7 +571,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   /** The hero a rune charges, if they're in this fight. */
   const heroOf = (t: Rune) => HEROES.find((h) => h.rune === t);
   /** Clash: the runes a hero in the party fights with (any other rune hits for `unfieldedAtk`). */
-  const FIELDED = new Set<Rune>(HEROES.map((h) => h.rune));
+  const FIELDED_ALL = new Set<Rune>(HEROES.map((h) => h.rune));
+  const up = (h: Hero) => !CL || (S.hh[h.id] ?? 0) > 0;
+  /** The runes whose hero still fights (Clash: a fallen hero's runes hit for 1, like a hero who isn't in the party). */
+  const FIELDED = { has: (t: Rune) => (CL ? HEROES.some((h) => h.rune === t && up(h)) : FIELDED_ALL.has(t)) };
   /** Clash: the board drops upward. */
   const UP = !!CL;
   function appXY(el: Element): [number, number] {
@@ -1038,13 +1047,14 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     else el.textContent = `Combo ${n} · ×${x}`;
     gsap.killTweensOf(el);
     gsap.fromTo(el, { opacity: 1, scale: 1.5 }, { scale: 1, duration: 0.25, ease: 'back.out(3)' });
-    gsap.to(el, { opacity: 0, duration: 0.4, delay: 0.9 });
+    // Clash: it stays up longer, until the chain is clearly over
+    gsap.to(el, { opacity: 0, duration: 0.4, delay: CL ? 1.8 : 0.9 });
     tone(440 * Math.pow(1.12, n), 0.15, 'triangle', 0.1);
   }
   function addCharge(t: Rune, n: number, mult = 1) {
     if (CL) {
       const per = chargePerRune(t, CL) * n * mult;
-      const who = t === 'ruby' ? HEROES : HEROES.filter((h) => h.rune === t);
+      const who = (t === 'ruby' ? HEROES : HEROES.filter((h) => h.rune === t)).filter(up);
       for (const h of who) S.charge[h.id] = Math.min(100, S.charge[h.id] + per);
       return;
     }
@@ -1196,8 +1206,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       } else hit(z, byZone[z]!, m >= 2 ? 'crit' : 'dmg');
     }
     if (heal) {
-      const real = Math.min(Math.round(heal), S.maxHp - S.hp);
-      S.hp += real;
+      const real = gain(Math.round(heal));
       const [x, y] = appXY(heroBar);
       float('+' + Math.round(heal), 'heal', x, y - 16);
     }
@@ -1247,8 +1256,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   function skullHeal(n: number) {
     const h = (N.skullHeal ?? 0) * n;
     if (!h) return;
-    const real = Math.min(h, S.maxHp - S.hp);
-    S.hp += real;
+    const real = gain(h);
     const [x, y] = appXY(heroBar);
     float('+' + h, 'heal', x, y - 16);
   }
@@ -1333,8 +1341,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       const d = (dest = appXY(heroBar));
       apply = () => {
         const h = N.vial * n * m,
-          real = Math.min(Math.round(h), S.maxHp - S.hp);
-        S.hp += real;
+          real = gain(Math.round(h));
         float('+' + Math.round(h), 'heal', d[0], d[1] - 16);
         impactFx(t, d[0], d[1], ks);
       };
@@ -1784,13 +1791,32 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     await tw(body, { scale: 1.1, y: -6, duration: 0.16, ease: 'power3.in' });
     gsap.to(body, { scale: 1, y: 0, duration: 0.35, ease: 'power2.out' });
     clawFx(k);
-    hurt(onHero(k, basicAttack(f.def!, f.hp, f.max)));
+    onHero(k, basicAttack(f.def!, f.hp, f.max));
     await wait(320);
   }
-  /** Clash: an enemy's hit lands on one hero (seeded pick); her faction makes it Strong! or Weak against that hero's. */
-  function onHero(k: Zone, dmg: number) {
-    const h = HEROES[rand(HEROES.length)],
-      r = attackOnHero(dmg, S.foes[k].def!.element, h.rune, CL!),
+  /** Clash: a hero falls: her card greys, her power and charge are gone, and her runes hit for 1. */
+  function heroFalls(id: HeroId) {
+    const h = HEROES.find((x) => x.id === id)!;
+    S.charge[id] = 0;
+    heroCard(id).classList.add('er-dead');
+    S.queue.push([esc(h.name) + ' falls', 'The rest fight on: her runes now hit for 1']);
+    tone(150, 0.5, 'sawtooth', 0.06, 0.4);
+  }
+  /**
+   * Clash targeting (2026-12-16, Hadar: "each enemy attack a different hero each time, what should be the logic"):
+   * each attack picks a living hero at random (seeded), never the one this enemy hit last while another stands.
+   */
+  function pickHero(k: Zone): Hero {
+    const live = HEROES.filter(up);
+    const fresh = live.filter((h) => h.id !== S.lastTarget[k]);
+    const pool = fresh.length ? fresh : live;
+    const h = pool[rand(pool.length)];
+    S.lastTarget[k] = h.id;
+    return h;
+  }
+  /** Clash: an enemy's hit lands on one hero; her faction makes it Strong! or Weak against that hero's. */
+  function onHero(k: Zone, dmg: number, h = pickHero(k)) {
+    const r = attackOnHero(dmg, S.foes[k].def!.element, h.rune, CL!),
       card = root.querySelector<HTMLElement>(`.er-hc[data-h=${h.id}]`)!;
     const [x, y] = appXY(card);
     gsap.fromTo(
@@ -1800,7 +1826,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     );
     if (r.affinity === 'strong') float('Strong!', 'tag-strong', x, y - 50);
     else if (r.affinity === 'weak') float('Weak', 'tag-weak', x, y - 44);
-    return r.dmg;
+    hurt(r.dmg, h.id);
   }
   /** A slash of the enemy's colour across the party bar. */
   function clawFx(k: Zone) {
@@ -1827,7 +1853,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     shake();
     if (sp.dmg) {
       clawFx(k);
-      hurt(onHero(k, sp.dmg));
+      // a special hits every living hero, for half its damage each
+      for (const h of HEROES.filter(up)) if (!S.over && S.hp > 0) onHero(k, Math.ceil(sp.dmg / 2), h);
     }
     if (sp.curse) await curse(sp.curse, appXY(body));
     if (sp.allyCharge)
@@ -1923,10 +1950,48 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     hurt(dmg);
     await wait(450);
   }
-  function hurt(n: number) {
+  /** Heals the party: Clash gives every living hero the same share of her own health (Hadar: "heal does all heroes"). */
+  function gain(n: number) {
+    if (!CL) {
+      const real = Math.min(n, S.maxHp - S.hp);
+      S.hp += real;
+      return real;
+    }
+    let real = 0;
+    for (const h of HEROES) {
+      if (!up(h)) continue;
+      const add = Math.min(Math.round((n * S.hhMax[h.id]!) / S.maxHp), S.hhMax[h.id]! - S.hh[h.id]!);
+      S.hh[h.id]! += add;
+      real += add;
+      if (add > 0) {
+        const [x, y] = appXY(heroCard(h.id));
+        float('+' + add, 'heal', x, y - 30);
+      }
+    }
+    syncHp();
+    return real;
+  }
+  const heroCard = (id: HeroId) => root.querySelector<HTMLElement>(`.er-hc[data-h=${id}]`)!;
+  function syncHp() {
+    if (CL) S.hp = HEROES.reduce((n, h) => n + S.hh[h.id]!, 0);
+  }
+  function hurt(n: number, who?: HeroId) {
     const absorbed = Math.min(S.armor, n);
     S.armor -= absorbed;
     const real = n - absorbed;
+    if (CL && who) {
+      const was = S.hh[who]!;
+      S.hh[who] = Math.max(0, was - real);
+      syncHp();
+      const [hx, hy] = appXY(heroCard(who));
+      float('−' + real, 'hurt', hx, hy - 10);
+      if (absorbed) float(absorbed + ' blocked', 'armor', hx, hy - 40);
+      if (was > 0 && S.hh[who] === 0) heroFalls(who);
+      gsap.fromTo(redFlash, { opacity: real ? 0.6 : 0.2 }, { opacity: 0, duration: 0.4 });
+      thud(0.3);
+      render();
+      return;
+    }
     S.hp = Math.max(0, S.hp - real);
     const [x, y] = appXY(heroBar);
     float('−' + real, 'hurt', x, y - 18);
@@ -2412,7 +2477,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     await applyFate(f, at);
   }
   async function power(id: HeroId) {
-    if (S.busy || S.over || S.charge[id] < 100) return;
+    if (S.busy || S.over || S.charge[id] < 100 || !up(HEROES.find((h) => h.id === id)!)) return;
     S.busy = true;
     setSel(null);
     S.charge[id] = 0;
@@ -3228,8 +3293,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         i * 8,
       );
     await wait(550);
-    const real = Math.min(N.herbs, S.maxHp - S.hp);
-    S.hp += real;
+    const real = gain(N.herbs);
     float('+' + N.herbs, 'heal', bx + bar.width / 2, by - 16);
     emit({ x: bx + bar.width / 2, y: by + 6, size: bar.width * 0.4, decay: 0.05, col: 'rgba(120,255,140,1)' });
     gsap.fromTo(heroBar, { scaleY: 1.6 }, { scaleY: 1, duration: 0.4, ease: 'back.out(3)' });
@@ -3459,7 +3523,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   party.style.setProperty('--n', String(HEROES.length));
   party.innerHTML = HEROES.map(
     (h) =>
-      `<button class="er-hc" data-h="${h.id}" aria-label="${esc(h.name)}: ${esc(h.power)}" style="background-image:url('${cardFrameImg}')"><img class="er-face" src="${esc(h.face)}" alt=""><span class="er-pct"></span><span class="er-hc-rune" style="background-image:url('${cardOrbImg}')"><img src="${IMG[h.rune]}" alt=""></span><span class="er-nm">${esc(h.name)}</span><span class="er-pw">${esc(h.power)}</span><span class="er-cbar"><i class="er-fill"></i></span></button>`,
+      `<button class="er-hc" data-h="${h.id}" aria-label="${esc(h.name)}: ${esc(h.power)}" style="background-image:url('${cardFrameImg}')"><img class="er-face" src="${esc(h.face)}" alt=""><span class="er-pct"></span><span class="er-hc-rune" style="background-image:url('${cardOrbImg}')"><img src="${IMG[h.rune]}" alt=""></span><span class="er-nm">${esc(h.name)}</span><span class="er-pw">${esc(h.power)}</span><span class="er-cbar"><i class="er-fill"></i></span>${CL ? '<span class="er-hhp"><i></i><b></b></span>' : ''}</button>`,
   ).join('');
   party.querySelectorAll<HTMLElement>('.er-hc').forEach((b) =>
     b.addEventListener('click', () => {
@@ -3526,6 +3590,13 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       b.querySelector<HTMLElement>('.er-fill')!.style.transform = `scaleX(${cv / 100})`;
       b.querySelector('.er-pct')!.textContent = cv >= 100 ? 'TAP' : Math.floor(cv) + '%';
       b.classList.toggle('er-ready', cv >= 100);
+      if (CL) {
+        const hp = S.hh[h.id]!,
+          mx = S.hhMax[h.id]!;
+        b.querySelector<HTMLElement>('.er-hhp i')!.style.transform = `scaleX(${hp / mx})`;
+        b.querySelector('.er-hhp b')!.textContent = String(hp);
+        b.classList.toggle('er-low', hp > 0 && hp <= mx * 0.3);
+      }
     }
   }
   function renderFoes() {
@@ -3759,10 +3830,21 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       over: false,
       queue: [],
       wave: 1,
+      hh: {},
+      hhMax: {},
+      lastTarget: {},
       foes: CL
         ? { left: freshEnemy(CL.enemies[0]), vexa: freshEnemy(CL.enemies[1]), right: freshEnemy(CL.enemies[2]) }
         : { left: freshFoe(F.left), vexa: freshFoe(F.vexa), right: freshFoe(F.right) },
     };
+    if (CL) {
+      // the party's health split evenly, the remainder to the first heroes
+      const each = Math.floor(N.heroHp / HEROES.length);
+      HEROES.forEach((h, i) => {
+        S.hh[h.id] = S.hhMax[h.id] = each + (i < N.heroHp - each * HEROES.length ? 1 : 0);
+      });
+      party.querySelectorAll('.er-hc').forEach((b) => b.classList.remove('er-dead'));
+    }
     if (!WARDS) {
       S.foes.left.alive = S.foes.right.alive = false;
       pods.left.hidden = pods.right.hidden = true;

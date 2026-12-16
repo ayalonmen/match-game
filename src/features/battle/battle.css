@@ -2208,3 +2208,58 @@ div.er-ce-flash:not(.er-ce-sprite) {
     display: none;
   }
 }
+
+/* Clash: each hero's own health on her card (2026-12-16, Hadar: "splitting the HP between the heroes") */
+.er-hc .er-hhp {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 61%;
+  height: 9%;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.75);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.9);
+}
+.er-hc .er-hhp i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: linear-gradient(180deg, #8ff07a, #2e9a3a);
+  transition: transform 0.35s ease;
+}
+.er-hc.er-low .er-hhp i {
+  background: linear-gradient(180deg, #ff8a6a, #b8282c);
+}
+.er-hc .er-hhp b {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.15;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+  font-variant-numeric: tabular-nums;
+}
+.er-hc.er-dead {
+  filter: grayscale(1) brightness(0.45);
+  cursor: default;
+  animation: none;
+}
+/* the combo multiplier, readable over the board (2026-12-16, Hadar: "cant see the damage multiplier") */
+.er-clash .er-combo {
+  padding: 4px 16px 6px;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(10, 5, 6, 0.85) 40%, rgba(10, 5, 6, 0) 75%);
+}
+.er-clash .er-cb-x {
+  margin-top: 3px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 22px;
+  color: #ffe08a;
+  background: rgba(60, 14, 6, 0.9);
+  border: 1px solid #ffb43c;
+  box-shadow: 0 0 10px rgba(255, 140, 40, 0.7);
+}
