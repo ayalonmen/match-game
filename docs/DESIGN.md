@@ -137,6 +137,14 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   instead of growing in size. each flames by the hero own color"): Clash hides the party bar (Shield Wall's armor
   stays as a chip), the four cards span the board's width, a ready card no longer pulses but burns (a flickering
   aura and rising sparks in her own colour), and COMBO is bright gold-orange in a dark outline.
+- Balance (2026-12-16, Hadar: "I want the balance to be 50% victory for normal player"; plan approved: "perfect"):
+  `engine/sim.ts` plays a whole Clash fight without the screen (about 200 fights a second) and `scripts/balance.mjs`
+  searches enemy strength to a 50% win rate for a "normal player" bot (takes the best-looking match 55% of the time,
+  else any legal one; uses a full power 60% of the turns; saves the heal until someone is hurt). The sim matches the
+  browser bot within a few percent (18 swaps and ~138 HP left vs ~17 and ~130). Result: enemy damage x1.6 and health
+  x1.58 (Percher and Prowler 464 HP, 10 a hit; the Duelist 708 HP, 16, 21 enraged; Soul Lash 14 and Cinder Pounce 8
+  to each hero). Win rate on normal 49% (3,000 fights); easy 96%, hard 10%, brutal 1%. A weaker bot (25% / 40%) wins
+  30%, a stronger one (85% / 90%) 68%. Rerun with `node scripts/balance.mjs 3000 check` after any rule change.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

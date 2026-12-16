@@ -141,13 +141,18 @@ export interface ClashRules {
 }
 
 /** The demo's line-up: three enemies over the board (30% weaker since 2026-12-16, Hadar's ask). */
+/**
+ * Health and damage are the balanced ones (2026-12-16, Hadar: "I want the balance to be 50% victory for normal
+ * player"): x1.89 on the earlier numbers, found by `scripts/balance.mjs` (thousands of simulated fights, sim.ts) to
+ * give the "normal player" bot a 50% win rate on normal.
+ */
 export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
   {
     name: 'Percher',
     title: 'Ash Percher',
     element: 'ward',
-    hp: 294,
-    atk: 6,
+    hp: 464,
+    atk: 10,
     every: 2,
     special: { name: 'Hex', text: '3 runes to skulls, +15% charge to her allies', curse: 3, allyCharge: 15 },
   },
@@ -155,20 +160,20 @@ export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
     name: 'Duelist',
     title: 'Velvet Duelist',
     element: 'blade',
-    hp: 448,
-    atk: 10,
+    hp: 708,
+    atk: 16,
     every: 3,
-    rageAtk: 13,
-    special: { name: 'Soul Lash', text: '17 damage', dmg: 17 },
+    rageAtk: 21,
+    special: { name: 'Soul Lash', text: '14 damage to each hero', dmg: 27 },
   },
   {
     name: 'Prowler',
     title: 'Ember Prowler',
     element: 'ember',
-    hp: 294,
-    atk: 6,
+    hp: 464,
+    atk: 10,
     every: 2,
-    special: { name: 'Cinder Pounce', text: '10 damage, 2 runes to skulls', dmg: 10, curse: 2 },
+    special: { name: 'Cinder Pounce', text: '8 damage to each hero, 2 runes to skulls', dmg: 16, curse: 2 },
   },
 ];
 
