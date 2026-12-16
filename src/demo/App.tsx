@@ -4,6 +4,7 @@ import eddaHurtImg from './assets/edda-angry.webp';
 import ghoulImg from './assets/drowned-ghoul.webp';
 import ghoulArt from './assets/drowned-ghoul-art.webp';
 import duelistSheet from './assets/velvet-duelist.webp';
+import moonHall from './assets/moon-hall.webp';
 import percherSheet from './assets/ash-percher.webp';
 import prowlerSheet from './assets/ember-prowler.webp';
 
@@ -30,7 +31,7 @@ export function App() {
       <RuneBattle
         mode="clash"
         enemies={clashEnemies}
-        stageImage={ghoulArt}
+        background={moonHall}
         difficulty={difficulty}
         seed={seed}
         introSub="Two waves"

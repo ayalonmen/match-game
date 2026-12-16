@@ -109,6 +109,9 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   shows (cards, intro, badges) use them.
 - Trails (2026-12-16, Hadar: "need more color faded trail on each attack"): each attacking rune also leaves a soft
   streak of its own strong colour every frame (`.er-streak`, `TRAIL`), fading over 0.55s; off under reduced motion.
+- Background (2026-12-16, Hadar: "implement background"): a `background` prop paints one picture behind the whole
+  fight, sharp and top-aligned (`.er-has-bg`), in place of the blurred stage scene. The demo's Clash uses Hadar's
+  moonlit hall: the hall stands behind the enemies, its dark floor under the board.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

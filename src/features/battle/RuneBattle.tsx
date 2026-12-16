@@ -15,6 +15,9 @@ export interface RuneBattleProps {
   enemyFigureHurt?: string;
   /** The scene behind the figure, blurred and darkened (default: enemyImage). */
   stageImage?: string;
+  /** A painting behind the whole fight (stage, board and party), sharp and top-aligned: its top shows behind the
+   * enemies, its dark lower part behind the board. Replaces the blurred stage scene. */
+  background?: string;
   /** Closer (her upper body, the default since 2026-11-25), full body, or auto (full body when the stage has room). */
   figureFraming?: FigureFraming;
   /** Her two wards (Ash and Hex) stand in front of her; false is the solo fight. Default true. */
@@ -114,6 +117,7 @@ export function RuneBattle(props: RuneBattleProps) {
     enemyFigure,
     enemyFigureHurt,
     stageImage,
+    background,
     figureFraming = 'close',
     wards = true,
     mode = 'classic',
@@ -147,6 +151,7 @@ export function RuneBattle(props: RuneBattleProps) {
     enemyFigure,
     enemyFigureHurt,
     stageImage,
+    background,
     figureFraming,
     wards,
     mode,
@@ -190,6 +195,7 @@ export function RuneBattle(props: RuneBattleProps) {
       enemyFigure: s.enemyFigure,
       enemyFigureHurt: s.enemyFigureHurt,
       stageImage: s.stageImage,
+      background: s.background,
       // the enemy card shows the host's own art when it gave some, else the figure
       cardImage: s.ownArt && s.enemyFigure ? s.enemyImage : undefined,
       figureFraming: s.figureFraming,

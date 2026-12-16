@@ -2081,3 +2081,12 @@ div.er-ce-flash {
     animation: none;
   }
 }
+
+/* a painting behind the whole fight (2026-12-16, Hadar's moonlit hall): sharp, top-aligned, the stage left clear */
+.er-app.er-has-bg {
+  background: var(--er-bg) 50% 0 / cover no-repeat, var(--night);
+}
+.er-has-bg .er-stage .er-shade,
+.er-has-bg .er-stage .er-floor {
+  display: none;
+}

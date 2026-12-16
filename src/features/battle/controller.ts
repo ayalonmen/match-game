@@ -103,6 +103,8 @@ export interface ControllerOptions {
   enemyFigureHurt?: string;
   /** The scene behind the figure, blurred and darkened (default: her painting). */
   stageImage?: string;
+  /** A painting behind the whole fight, sharp and top-aligned, in place of the blurred stage scene. */
+  background?: string;
   /** The enemy card's picture (default: the figure, else her painting). The host's own art goes here. */
   cardImage?: string;
   /** Full body, or closer (cropped at the legs); auto picks closer when the stage is short. */
@@ -351,7 +353,7 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
       </div>
     </div>`;
   };
-  const bg = o.stageImage ? `<img class="er-backdrop" src="${esc(o.stageImage)}" alt="">` : '';
+  const bg = o.stageImage && !o.background ? `<img class="er-backdrop" src="${esc(o.stageImage)}" alt="">` : '';
   return `${bg}<div class="er-floor"></div><div class="er-shade"></div>
     <div class="er-bossbar" hidden></div>
     <div class="er-cx">${one(CL.enemies[0], 'left')}${one(CL.enemies[1], 'vexa')}${one(CL.enemies[2], 'right')}</div>
@@ -388,7 +390,7 @@ function markup(o: ControllerOptions) {
       <div class="er-pod" data-foe="left" aria-label="${esc(F.left.name)}"><div class="er-stone">ᚦ<span class="er-cd">3</span><span class="er-burnb"></span></div><div class="er-bar"><b></b><i></i></div><div class="er-label">${esc(F.left.name)}</div></div>
       <div class="er-pod" data-foe="right" aria-label="${esc(F.right.name)}"><div class="er-stone">ᛉ<span class="er-cd">4</span><span class="er-burnb"></span></div><div class="er-bar"><b></b><i></i></div><div class="er-label">${esc(F.right.name)}</div></div>
     </div>`;
-  return `<div class="er-app${CL ? ' er-clash' : ''}">
+  return `<div class="er-app${CL ? ' er-clash' : ''}${o.background ? ' er-has-bg' : ''}"${o.background ? ` style="--er-bg:url('${esc(o.background)}')"` : ''}>
   <div class="er-stage${fig && !CL ? ' er-has-fig' : ''}">
     ${stageHtml}
   </div>
