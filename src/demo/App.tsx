@@ -1,9 +1,11 @@
 import { CLASH_ENEMIES, RuneBattle, type Difficulty, type EnemyDef, type FigureFraming, type HeroId } from '../index';
-import vexaImg from '../features/battle/assets/vexa.webp';
 import eddaImg from './assets/edda.webp';
 import eddaHurtImg from './assets/edda-angry.webp';
 import ghoulImg from './assets/drowned-ghoul.webp';
 import ghoulArt from './assets/drowned-ghoul-art.webp';
+import prowlerSheet from './assets/ember-prowler.webp';
+import skirmisherSheet from './assets/dusk-skirmisher.webp';
+import percherSheet from './assets/ash-percher.webp';
 
 // The demo page: the solo fight (?wards for the Ash and Hex wards), ?difficulty=easy|normal|hard|brutal, ?seed=123, ?card for the enemy
 // card, ?dev for the test buttons, ?clash for Clash (three enemies, rune elements), ?painting for Vexa's painting in place of the figure, ?edda for Edda in place of the drowned ghoul, ?framing=full|auto (default close), ?party=mara,elin for who fights beside Kael.
@@ -13,12 +15,12 @@ const seed = q.has('seed') ? Number(q.get('seed')) : undefined;
 const figure = !q.has('painting');
 const edda = q.has('edda');
 const clash = q.has('clash');
-// Clash's line-up with the demo's art: the drowned ghoul and Edda as figures, Vexa's painting in an arch
-const [ghoul, vexa, huntress] = CLASH_ENEMIES;
+// Clash's line-up with the demo's art (2026-12-16, Hadar's sprite sheets): each one idles on a 6 x 4 sheet of frames
+const [prowler, skirmisher, percher] = CLASH_ENEMIES;
 const clashEnemies: [EnemyDef, EnemyDef, EnemyDef] = [
-  { ...ghoul, figure: ghoulImg },
-  { ...vexa, portrait: vexaImg },
-  { ...huntress, figure: eddaImg, figureHurt: eddaHurtImg },
+  { ...prowler, sprite: { src: prowlerSheet, cols: 6, rows: 4, aspect: 360 / 295 } },
+  { ...skirmisher, sprite: { src: skirmisherSheet, cols: 6, rows: 4, aspect: 480 / 371 } },
+  { ...percher, sprite: { src: percherSheet, cols: 6, rows: 4, aspect: 1 } },
 ];
 
 export function App() {

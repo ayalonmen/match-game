@@ -68,6 +68,18 @@ export interface EnemyDef {
   figureHurt?: string;
   /** A painting, shown in an arched frame when there is no cutout. */
   portrait?: string;
+  /** An animated cutout: a sheet of `cols` x `rows` frames (transparent), played left to right, top to bottom, in a
+   * loop. `aspect` is one frame's width over its height. Wins over `figure`. */
+  sprite?: EnemySprite;
+}
+
+export interface EnemySprite {
+  src: string;
+  cols: number;
+  rows: number;
+  aspect: number;
+  /** Frames a second (default 12). */
+  fps?: number;
 }
 
 export interface ClashRules {
@@ -94,17 +106,17 @@ export interface ClashRules {
 /** The demo's line-up: three enemies over the board (30% weaker since 2026-12-16, Hadar's ask). */
 export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
   {
-    name: 'Drowned',
-    title: 'Ghoul of the Black Fen',
-    element: 'vial',
+    name: 'Prowler',
+    title: 'Ember Prowler',
+    element: 'ember',
     hp: 294,
     atk: 6,
     every: 2,
-    special: { name: 'Undertow', text: '10 damage, 2 runes to skulls', dmg: 10, curse: 2 },
+    special: { name: 'Cinder Pounce', text: '10 damage, 2 runes to skulls', dmg: 10, curse: 2 },
   },
   {
-    name: 'Vexa',
-    title: 'Mistress of the Red Hall',
+    name: 'Skirmisher',
+    title: 'Dusk Skirmisher',
     element: 'ruby',
     hp: 448,
     atk: 10,
@@ -113,8 +125,8 @@ export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
     special: { name: 'Soul Lash', text: '17 damage', dmg: 17 },
   },
   {
-    name: 'Edda',
-    title: 'Huntress of the Pines',
+    name: 'Percher',
+    title: 'Ash Percher',
     element: 'ward',
     hp: 294,
     atk: 6,

@@ -315,14 +315,22 @@ const num = (v: string | number) => Number(v);
 function clashStage(o: ControllerOptions, CL: ClashRules) {
   const one = (e: EnemyDef, k: Zone) => {
     const art = e.figure ?? e.portrait;
-    const body = e.figure
-      ? `<img class="er-ce-img" src="${esc(e.figure)}" alt="${esc(e.name)}">${
-          e.figureHurt ? `<img class="er-ce-hurt" src="${esc(e.figureHurt)}" alt="">` : ''
-        }<img class="er-ce-flash" src="${esc(e.figure)}" alt="">`
-      : art
-        ? `<img class="er-ce-img er-ce-portrait" src="${esc(art)}" alt="${esc(e.name)}"><img class="er-ce-flash er-ce-portrait" src="${esc(art)}" alt="">`
-        : `<div class="er-ce-img er-ce-sigil"><img src="${IMG[e.element]}" alt="${esc(e.name)}"></div><div class="er-ce-flash"></div>`;
-    return `<div class="er-ce er-el-${e.element}" data-foe="${k}" role="button" aria-label="${esc(e.name)}: aim powers here">
+    const sp = e.sprite;
+    // an animated sheet: one frame shows through a box of the frame's shape, stepped by CSS (battle.css)
+    const sheet = (cls: string) =>
+      sp
+        ? `<div class="er-ce-sprite ${cls}" style="--sp-img:url('${esc(sp.src)}');--sp-c:${sp.cols};--sp-r:${sp.rows};--sp-ar:${sp.aspect};--sp-t:${((sp.cols * sp.rows) / (sp.fps ?? 12)).toFixed(3)}s"${cls === 'er-ce-img' ? ` role="img" aria-label="${esc(e.name)}"` : ''}></div>`
+        : '';
+    const body = sp
+      ? `${sheet('er-ce-img')}${sheet('er-ce-flash')}`
+      : e.figure
+        ? `<img class="er-ce-img" src="${esc(e.figure)}" alt="${esc(e.name)}">${
+            e.figureHurt ? `<img class="er-ce-hurt" src="${esc(e.figureHurt)}" alt="">` : ''
+          }<img class="er-ce-flash" src="${esc(e.figure)}" alt="">`
+        : art
+          ? `<img class="er-ce-img er-ce-portrait" src="${esc(art)}" alt="${esc(e.name)}"><img class="er-ce-flash er-ce-portrait" src="${esc(art)}" alt="">`
+          : `<div class="er-ce-img er-ce-sigil"><img src="${IMG[e.element]}" alt="${esc(e.name)}"></div><div class="er-ce-flash"></div>`;
+    return `<div class="er-ce er-el-${e.element}${sp ? ' er-ce-sp' : ''}" data-foe="${k}" role="button" aria-label="${esc(e.name)}: aim powers here">
       <div class="er-ce-fig"><div class="er-ce-body">${body}</div></div>
       <div class="er-ce-card">
         <div class="er-ce-top"><span class="er-ce-el" title="${RUNE_PLURAL[beatenBy(e.element)]} hit hard, ${RUNE_PLURAL[beats(e.element)]} are resisted"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span><span class="er-ce-cd" title="Turns until she attacks">${e.every}</span></div>
@@ -826,7 +834,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (CL) {
       // the upper body of the figure
       const a = app.getBoundingClientRect(),
-        b = pods[k].querySelector('.er-ce-body')!.getBoundingClientRect(),
+        b = (pods[k].querySelector('.er-ce-sprite') ?? pods[k].querySelector('.er-ce-body')!).getBoundingClientRect(),
         st = stage.getBoundingClientRect();
       return [b.left + b.width / 2 - a.left, Math.min(b.top + b.height * 0.4, st.bottom - 30) - a.top];
     }

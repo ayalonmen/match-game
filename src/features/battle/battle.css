@@ -1995,3 +1995,92 @@ div.er-ce-flash {
   mix-blend-mode: screen;
   filter: blur(0.5px) brightness(1.3);
 }
+/* Clash (2026-12-16, Hadar: "use these sprite sheets ... make the center one bigger"): animated cutouts on their
+   stone bases, as in Empires & Puzzles: the two sides stand back and higher, the centre one forward, lower and
+   bigger; each one's card sits under her base. */
+.er-ce.er-ce-sp {
+  --card-at: 64px;
+  --fig-top: 4%;
+  --fig-gap: 44px;
+  --fig-w: 180%;
+  --fig-x: -16%;
+}
+.er-ce.er-ce-sp[data-foe='vexa'] {
+  --card-at: 2px;
+  --fig-top: 0%;
+  --fig-gap: 30px;
+  --fig-w: 220%;
+  --fig-x: 0%;
+}
+.er-ce.er-ce-sp[data-foe='right'] {
+  --fig-x: 16%;
+}
+.er-ce.er-ce-sp .er-ce-fig {
+  left: calc(50% - var(--fig-w) / 2 + var(--fig-x));
+  right: auto;
+  width: var(--fig-w);
+  top: var(--fig-top);
+  height: auto;
+  bottom: calc(var(--card-at) + var(--fig-gap));
+  container-type: size;
+  z-index: 1;
+}
+.er-ce.er-ce-sp[data-foe='vexa'] .er-ce-fig {
+  z-index: 2;
+}
+.er-ce.er-ce-sp .er-ce-body {
+  animation: none;
+  transform-origin: 50% 100%;
+}
+.er-ce.er-ce-sp .er-ce-card {
+  position: absolute;
+  left: 50%;
+  bottom: var(--card-at);
+  width: min(100%, 118px);
+  margin: 0;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+.er-ce.er-ce-sp[data-foe='vexa'] .er-ce-card {
+  width: min(100%, 132px);
+}
+.er-ce.er-ce-sp .er-ce-chips {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 2px;
+}
+.er-ce-sprite {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(100cqw, 100cqh * var(--sp-ar));
+  aspect-ratio: var(--sp-ar);
+  transform: translateX(-50%);
+  background-image: var(--sp-img);
+  background-repeat: no-repeat;
+  background-size: calc(var(--sp-c) * 100%) calc(var(--sp-r) * 100%);
+  animation:
+    er-sp-x calc(var(--sp-t) / var(--sp-r)) steps(var(--sp-c)) infinite,
+    er-sp-y var(--sp-t) steps(var(--sp-r)) infinite;
+}
+.er-ce-sprite.er-ce-img {
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+}
+.er-root .er-ce-body > .er-ce-sprite.er-ce-flash {
+  opacity: 0;
+}
+@keyframes er-sp-x {
+  to {
+    background-position-x: calc(100% * var(--sp-c) / (var(--sp-c) - 1));
+  }
+}
+@keyframes er-sp-y {
+  to {
+    background-position-y: calc(100% * var(--sp-r) / (var(--sp-r) - 1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-ce-sprite {
+    animation: none;
+  }
+}

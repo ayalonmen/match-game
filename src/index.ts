@@ -25,6 +25,7 @@ export {
   ELEMENT_CYCLE,
   type ClashRules,
   type EnemyDef,
+  type EnemySprite,
   type SpecialDef,
   type ClashOptions,
   type FateId,

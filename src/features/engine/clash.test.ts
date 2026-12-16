@@ -120,7 +120,7 @@ describe('clash rules', () => {
     expect(N.heroHp).toBe(Math.round(V.heroHp * 1.3));
     expect(V.comboStep).toBe(0.25);
     expect(N.volleyDmg).toBe(V.volleyDmg);
-    expect(N.clash!.enemies.map((e) => e.name)).toEqual(['Drowned', 'Vexa', 'Edda']);
+    expect(N.clash!.enemies.map((e) => e.name)).toEqual(['Prowler', 'Skirmisher', 'Percher']);
     expect(V.clash).toBeUndefined();
   });
   it('difficulty scales the enemies', () => {
