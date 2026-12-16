@@ -100,7 +100,10 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   frame width) sizes her so the platform spans her columns; on a short phone the stage's height caps her first.
 - Line-up (2026-12-16, Hadar: "use this on the left side / flip side use the second on right"): the Ash Percher on the
   left (ward, Hex), the Velvet Duelist as the boss, the Ember Prowler on the right (ember, Cinder Pounce, 10 and 2
-  skulls); the Dusk Skirmisher is out. Both side enemies already turn toward the middle, so neither is mirrored.
+  skulls); the Dusk Skirmisher is out. Both side enemies already turn toward the middle, so neither is mirrored. Then ("make sure they are same size on first
+  battle. for second battle - add this boss animation sheet"): the two side sheets are cut from the same box of their
+  frames and drawn at one scale, so both demons are the same size (the Prowler's platform spans her 3 columns, the
+  Percher's smaller one sits a little inside hers); the boss plays Hadar's new Velvet Duelist sheet.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

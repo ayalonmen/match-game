@@ -15,12 +15,13 @@ const seed = q.has('seed') ? Number(q.get('seed')) : undefined;
 const figure = !q.has('painting');
 const edda = q.has('edda');
 const clash = q.has('clash');
-// Clash's line-up with the demo's art (2026-12-16, Hadar's sprite sheets): each one idles on a 6 x 4 sheet of frames
+// Clash's line-up with the demo's art (2026-12-16, Hadar's sprite sheets): each one idles on a 6 x 4 sheet of frames.
+// The two side sheets share one crop and scale so both demons stand the same size ("make sure they are same size").
 const [percher, duelist, prowler] = CLASH_ENEMIES;
 const clashEnemies: [EnemyDef, EnemyDef, EnemyDef] = [
-  { ...percher, sprite: { src: percherSheet, cols: 6, rows: 4, aspect: 1, base: 0.93 } },
+  { ...percher, sprite: { src: percherSheet, cols: 6, rows: 4, aspect: 360 / 290, base: 0.94 } },
   { ...duelist, sprite: { src: duelistSheet, cols: 6, rows: 4, aspect: 480 / 348, base: 0.6 } },
-  { ...prowler, sprite: { src: prowlerSheet, cols: 6, rows: 4, aspect: 360 / 295, base: 0.95 } },
+  { ...prowler, sprite: { src: prowlerSheet, cols: 6, rows: 4, aspect: 360 / 290, base: 0.94 } },
 ];
 
 export function App() {
