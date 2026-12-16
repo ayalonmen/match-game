@@ -77,12 +77,15 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   for 7x6.
 - Three enemies stand over the board: left over columns 0-1, centre over 2-4, right over 5-6. Each has an element (a
   rune), health, a basic attack on her own countdown (the crimson seal on her card), a charge bar and a special. The
-  demo (`?clash`) fields the Drowned (vial, 420 HP, 9 every 2 turns, Undertow: 14 and 2 skulls), Vexa (ruby, 640 HP,
-  14 every 3 turns, 18 enraged under half, Soul Lash: 24) and Edda (ward, 420 HP, 8 every 2 turns, Hex: 3 skulls and
-  +15% charge to her allies). A host passes its own as `enemies` (`EnemyDef`: a `figure` cutout, or a `portrait`
+  demo (`?clash`) fields the Drowned (vial, 294 HP, 6 every 2 turns, Undertow: 10 and 2 skulls), Vexa (ruby, 448 HP,
+  10 every 3 turns, 13 enraged under half, Soul Lash: 17) and Edda (ward, 294 HP, 6 every 2 turns, Hex: 3 skulls and
+  +15% charge to her allies). The party has 182 HP in Clash (2026-12-16, Hadar: "make the enemies 30% weaker and me
+  30% more HP"; enemy health and damage x0.7, party x1.3). A host passes its own as `enemies` (`EnemyDef`: a `figure` cutout, or a `portrait`
   painting shown in a gold arch).
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
-  flashes, then flies straight up its own column, one after another from the bottom, and hits the enemy above it:
+  flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
+  afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
+  the enemy above it:
   its hero's attack (Kael's blades 10, Mara's embers 9, Garran's wards 6, Elin's vials 6), 1 when no hero of that rune
   fights (rubies always). The damage shows once per enemy as the last rune lands. Each cascade adds +10%.
 - Elements: each rune beats the next, blade > vial > ember > ruby > ward > blade. Strong hits x2, resisted x0.5,
@@ -97,8 +100,8 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   fires her special and empties; otherwise her countdown ticks and at 0 she attacks (a lunge and a claw across the
   party bar) and it resets. Shield Wall adds a turn to every countdown, as in the Vexa fight.
 - Win when all three fall. `BattleResult.enemies` lists each one's health left; the tier uses their total.
-- Balance: a bot that plays the first match it finds and fires powers when full won 4 of 4 fights on normal in 19 to
-  31 moves with 55-114 HP left. Tune by hand on a phone.
+- Balance: before the 30% change, a bot that plays the first match it finds and fires powers when full won 4 of 4
+  fights on normal in 19 to 31 moves with 55-114 HP left (of 140).
 
 ## The look (2026-11-25)
 

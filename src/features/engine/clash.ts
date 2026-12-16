@@ -91,37 +91,40 @@ export interface ClashRules {
   openSkyCharge: number;
 }
 
-/** The demo's line-up: three enemies over the board, numbers from the plan (to tune in play). */
+/** The demo's line-up: three enemies over the board (30% weaker since 2026-12-16, Hadar's ask). */
 export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
   {
     name: 'Drowned',
     title: 'Ghoul of the Black Fen',
     element: 'vial',
-    hp: 420,
-    atk: 9,
+    hp: 294,
+    atk: 6,
     every: 2,
-    special: { name: 'Undertow', text: '14 damage, 2 runes to skulls', dmg: 14, curse: 2 },
+    special: { name: 'Undertow', text: '10 damage, 2 runes to skulls', dmg: 10, curse: 2 },
   },
   {
     name: 'Vexa',
     title: 'Mistress of the Red Hall',
     element: 'ruby',
-    hp: 640,
-    atk: 14,
+    hp: 448,
+    atk: 10,
     every: 3,
-    rageAtk: 18,
-    special: { name: 'Soul Lash', text: '24 damage', dmg: 24 },
+    rageAtk: 13,
+    special: { name: 'Soul Lash', text: '17 damage', dmg: 17 },
   },
   {
     name: 'Edda',
     title: 'Huntress of the Pines',
     element: 'ward',
-    hp: 420,
-    atk: 8,
+    hp: 294,
+    atk: 6,
     every: 2,
     special: { name: 'Hex', text: '3 runes to skulls, +15% charge to her allies', curse: 3, allyCharge: 15 },
   },
 ];
+
+/** The party's health in Clash (2026-12-16, Hadar: "make the enemies 30% weaker and me 30% more HP"): 140 x 1.3. */
+export const CLASH_PARTY_HP = 182;
 
 export const CLASH_DEFAULTS: Omit<ClashRules, 'enemies'> = {
   atk: { blade: 10, ember: 9, ward: 6, vial: 6, ruby: 1 },
@@ -157,7 +160,12 @@ export function clashRulesFor(opts: ClashOptions = {}): Rules {
     special: { ...e.special, dmg: dmg(e.special.dmg) },
   })) as ClashRules['enemies'];
   const base = rulesFor({ wards: true, difficulty: opts.difficulty, enemyName: enemies[1].name });
-  return { ...base, comboStep: CLASH_DEFAULTS.comboStep, clash: { ...CLASH_DEFAULTS, enemies } };
+  return {
+    ...base,
+    heroHp: CLASH_PARTY_HP,
+    comboStep: CLASH_DEFAULTS.comboStep,
+    clash: { ...CLASH_DEFAULTS, enemies },
+  };
 }
 
 /** What a matched group does to the enemy it hits. */

@@ -1989,3 +1989,9 @@ div.er-ce-flash {
 .er-tile.er-ch-shard img {
   filter: drop-shadow(0 0 5px rgba(255, 205, 110, 0.95)) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7));
 }
+/* the fading trail behind a flying rune (Clash) */
+.er-proj.er-ghost {
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(0.5px) brightness(1.3);
+}

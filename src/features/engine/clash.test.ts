@@ -117,7 +117,7 @@ describe('clash rules', () => {
   it('keeps the party and power numbers of the Vexa fight', () => {
     const N = clashRulesFor(),
       V = rulesFor();
-    expect(N.heroHp).toBe(V.heroHp);
+    expect(N.heroHp).toBe(Math.round(V.heroHp * 1.3));
     expect(V.comboStep).toBe(0.25);
     expect(N.volleyDmg).toBe(V.volleyDmg);
     expect(N.clash!.enemies.map((e) => e.name)).toEqual(['Drowned', 'Vexa', 'Edda']);

@@ -1097,6 +1097,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
                   size: 3 + Math.random() * 4,
                   col: STEEL[rnd(3)],
                 });
+              if (CL) afterimage(IMG[t], qx, qy, 1);
             },
           }).then(() => {
             p.remove();
@@ -1405,17 +1406,21 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           duration: 0.26 + (y - ty) / 2600,
           delay: i * 0.028,
           ease: 'power2.in',
-          onUpdate: () =>
+          onUpdate: () => {
+            const qx = num(gsap.getProperty(p, 'x')),
+              qy = num(gsap.getProperty(p, 'y'));
             emit({
-              x: num(gsap.getProperty(p, 'x')),
-              y: num(gsap.getProperty(p, 'y')),
+              x: qx,
+              y: qy,
               vx: Math.random() - 0.5,
               vy: 0.8 + Math.random() * 0.6,
               drag: 0.9,
               decay: 0.07,
               size: 2 + Math.random() * 3,
               col: tc[rnd(tc.length)],
-            }),
+            });
+            afterimage(IMG[t], qx, qy, num(gsap.getProperty(p, 'scale')));
+          },
         }).then(() => {
           p.remove();
           if (open) ring(tx, ty, tc[0], 2, 5);
@@ -1450,6 +1455,20 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
     skullHeal(skulls);
     render();
+  }
+  /**
+   * A fading trail behind a flying rune (2026-12-16, Hadar: "add a fading trail to the attack animations"): every
+   * other frame a faint copy of the rune is left where it was, and fades and shrinks away.
+   */
+  let trailTick = 0;
+  function afterimage(src: string, x: number, y: number, scale: number) {
+    if (reduce || trailTick++ % 2) return;
+    const g = document.createElement('img');
+    g.className = 'er-proj er-ghost';
+    g.src = src;
+    fx.appendChild(g);
+    gsap.set(g, { x, y, scale, opacity: 0.55 });
+    gsap.to(g, { opacity: 0, scale: scale * 0.6, duration: 0.32, ease: 'power1.out', onComplete: () => g.remove() });
   }
   /** Clash: the cards a rune charges light up, sparks of its colour rising off them (more for open sky). */
   function glowCards(t: Rune, big: boolean) {
