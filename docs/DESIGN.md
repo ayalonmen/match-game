@@ -104,6 +104,9 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   battle. for second battle - add this boss animation sheet"): the two side sheets are cut from the same box of their
   frames and drawn at one scale, so both demons are the same size (the Prowler's platform spans her 3 columns, the
   Percher's smaller one sits a little inside hers); the boss plays Hadar's new Velvet Duelist sheet.
+- Rune art (2026-12-16, Hadar: "replace the board pieces with these"): flame (ember), potion (vial), ruby, shield
+  (ward) and swords (blade) replace the five rune pictures in `battle/assets`, so both modes and every place a rune
+  shows (cards, intro, badges) use them.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
