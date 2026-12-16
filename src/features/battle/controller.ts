@@ -288,6 +288,14 @@ const COL: Record<Rune | 'skull', string[]> = {
   vial: ['rgba(110,230,120,1)', 'rgba(200,255,160,1)', 'rgba(60,200,90,1)'],
   skull: ['rgba(170,90,255,1)', 'rgba(120,60,200,1)', 'rgba(220,170,255,1)'],
 };
+/** The strong colour of each rune's attack trail. */
+const TRAIL: Record<Rune, string> = {
+  blade: '#bcd8ff',
+  ember: '#ff6a12',
+  ruby: '#ff2448',
+  ward: '#2f86ff',
+  vial: '#3ee050',
+};
 // a small lightning mark on a charged rune: an upright bolt (column), a lying one (row) or a bolt in a ring (area)
 const RUNE_PLURAL: Record<Rune, string> = {
   blade: 'blades',
@@ -1106,7 +1114,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
                   size: 3 + Math.random() * 4,
                   col: STEEL[rnd(3)],
                 });
-              if (CL) afterimage(IMG[t], qx, qy, 1);
+              if (CL) afterimage(IMG[t], qx, qy, 1, TRAIL.blade);
             },
           }).then(() => {
             p.remove();
@@ -1428,7 +1436,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
               size: 2 + Math.random() * 3,
               col: tc[rnd(tc.length)],
             });
-            afterimage(IMG[t], qx, qy, num(gsap.getProperty(p, 'scale')));
+            afterimage(IMG[t], qx, qy, num(gsap.getProperty(p, 'scale')), TRAIL[t]);
           },
         }).then(() => {
           p.remove();
@@ -1470,8 +1478,18 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
    * other frame a faint copy of the rune is left where it was, and fades and shrinks away.
    */
   let trailTick = 0;
-  function afterimage(src: string, x: number, y: number, scale: number) {
-    if (reduce || trailTick++ % 2) return;
+  function afterimage(src: string, x: number, y: number, scale: number, col?: string) {
+    if (reduce) return;
+    // a soft streak in the rune's colour, every frame (Hadar: "need more color faded trail on each attack")
+    if (col) {
+      const d = document.createElement('div');
+      d.className = 'er-streak';
+      d.style.setProperty('--c', col);
+      fx.appendChild(d);
+      gsap.set(d, { x, y, scale: scale * 1.1, opacity: 0.85 });
+      gsap.to(d, { opacity: 0, scale: scale * 0.35, duration: 0.55, ease: 'power1.out', onComplete: () => d.remove() });
+    }
+    if (trailTick++ % 2) return;
     const g = document.createElement('img');
     g.className = 'er-proj er-ghost';
     g.src = src;
