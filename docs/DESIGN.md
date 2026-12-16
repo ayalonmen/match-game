@@ -112,13 +112,24 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
 - Background (2026-12-16, Hadar: "implement background"): a `background` prop paints one picture behind the whole
   fight, sharp and top-aligned (`.er-has-bg`), in place of the blurred stage scene. The demo's Clash uses Hadar's
   moonlit hall: the hall stands behind the enemies, its dark floor under the board.
+- Notes round (2026-12-16; Hadar approved the plan: "great - carry on"):
+  - The board drops upward in Clash ("flip the drop direction of the board. pieces move up when new ones drop"):
+    runes slide up to fill gaps and new ones rise from under the board; attacks still fly up.
+  - Factions ("add factions to the heros and enemies based on the colors"), replacing the five-rune cycle: Fire
+    (flame: Mara, the Ember Prowler), Nature (potion: Elin), Frost (shield: Garran, the Ash Percher), Light (swords:
+    Kael), Blood (ruby: the Velvet Duelist). Fire > Nature > Frost > Fire; Light and Blood each beat the other. x2 /
+    x0.5 both ways: each enemy attack lands on one hero (seeded pick) and her faction counts against his.
+  - Floats: "Strong!" (big orange, outlined) and "Weak" (grey); nothing on a normal hit.
+  - Hit effects after Hadar's screenshot: a shaft of the rune's colour up its column, a white-gold burst where the
+    hit lands (bigger on Strong!), a ring of her faction's colour flaring on the ground under her.
+  - Combo banner: COMBO n over ATTACK xm (the +10% per cascade already in the rules).
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
   the enemy above it:
   its hero's attack (Kael's blades 10, Mara's embers 9, Garran's wards 6, Elin's vials 6), 1 when no hero of that rune
   fights (rubies always). The damage shows once per enemy as the last rune lands. Each cascade adds +10%.
-- Elements: each rune beats the next, blade > vial > ember > ruby > ward > blade. Strong hits x2, resisted x0.5,
+- Elements (superseded by factions, below): each rune beat the next, blade > vial > ember > ruby > ward > blade. Strong hits x2, resisted x0.5,
   shown as a gold "Strong" or a grey "Resisted" over the number. Powers ignore elements.
 - Open sky: once an enemy falls, runes in her columns fly off the top: no hit, double charge. Those columns tint blue.
 - A straight 4 leaves a cross rune where the swiped rune landed (clears itself and its four neighbours); a 5, or an

@@ -4,6 +4,7 @@ import {
   ELEMENT_CYCLE,
   RUNES,
   affinity,
+  attackOnHero,
   basicAttack,
   blastCells,
   clashForge,
@@ -25,36 +26,38 @@ import {
 
 const C = clashRulesFor().clash!;
 
-describe('clash elements', () => {
-  it('the cycle holds every rune once, and each beats the next', () => {
+describe('clash factions', () => {
+  it('Fire > Nature > Frost > Fire, Light and Blood beat each other', () => {
     expect([...ELEMENT_CYCLE].sort()).toEqual([...RUNES].sort());
-    expect(beats('blade')).toBe('vial');
-    expect(beats('vial')).toBe('ember');
-    expect(beats('ember')).toBe('ruby');
-    expect(beats('ruby')).toBe('ward');
-    expect(beats('ward')).toBe('blade');
+    expect(affinity('ember', 'vial')).toBe('strong');
+    expect(affinity('vial', 'ward')).toBe('strong');
+    expect(affinity('ward', 'ember')).toBe('strong');
+    expect(affinity('vial', 'ember')).toBe('weak');
+    expect(affinity('ember', 'ward')).toBe('weak');
+    expect(affinity('blade', 'ruby')).toBe('strong');
+    expect(affinity('ruby', 'blade')).toBe('strong');
+    expect(affinity('blade', 'ember')).toBe('even');
+    expect(affinity('ruby', 'ruby')).toBe('even');
     for (const r of RUNES) expect(beatenBy(beats(r))).toBe(r);
   });
-  it('every rune is strong on one element, weak on one and even on the rest', () => {
-    for (const r of RUNES) {
-      const a = RUNES.map((e) => affinity(r, e));
-      expect(a.filter((x) => x === 'strong')).toHaveLength(1);
-      expect(a.filter((x) => x === 'weak')).toHaveLength(1);
-      expect(a.filter((x) => x === 'even')).toHaveLength(3);
-    }
+  it('enemy attacks on heroes follow the same rules', () => {
+    const C = { strongMult: 2, weakMult: 0.5 };
+    expect(attackOnHero(10, 'ruby', 'blade', C)).toEqual({ dmg: 20, affinity: 'strong' });
+    expect(attackOnHero(6, 'ember', 'ward', C)).toEqual({ dmg: 3, affinity: 'weak' });
+    expect(attackOnHero(6, 'ember', 'blade', C)).toEqual({ dmg: 6, affinity: 'even' });
   });
 });
 
 describe('clash rune hits', () => {
   it('a group hits for attack x size x combo, doubled when strong and halved when weak', () => {
     expect(runeHit('blade', 3, 1, 'ember', C)).toEqual({ dmg: 30, affinity: 'even' });
-    expect(runeHit('blade', 3, 1, 'vial', C)).toEqual({ dmg: 60, affinity: 'strong' });
-    expect(runeHit('blade', 3, 1, 'ward', C)).toEqual({ dmg: 15, affinity: 'weak' });
-    expect(runeHit('ember', 4, 1.25, 'ruby', C).dmg).toBe(Math.round(9 * 4 * 1.25 * 2));
+    expect(runeHit('blade', 3, 1, 'ruby', C)).toEqual({ dmg: 60, affinity: 'strong' });
+    expect(runeHit('ember', 3, 1, 'ward', C)).toEqual({ dmg: 14, affinity: 'weak' });
+    expect(runeHit('ember', 4, 1.25, 'vial', C).dmg).toBe(Math.round(9 * 4 * 1.25 * 2));
   });
   it('ward and vial runes attack too', () => {
-    expect(runeHit('ward', 3, 1, 'ember', C).dmg).toBe(18);
-    expect(runeHit('vial', 3, 1, 'ember', C)).toEqual({ dmg: 36, affinity: 'strong' });
+    expect(runeHit('ward', 3, 1, 'blade', C).dmg).toBe(18);
+    expect(runeHit('vial', 3, 1, 'ward', C)).toEqual({ dmg: 36, affinity: 'strong' });
   });
 });
 

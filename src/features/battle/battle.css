@@ -1766,7 +1766,7 @@
 .er-ce-sigil img {
   width: 60%;
 }
-div.er-ce-flash {
+div.er-ce-flash:not(.er-ce-sprite) {
   position: absolute;
   inset: 0;
   border-radius: 50%;
@@ -1919,6 +1919,32 @@ div.er-ce-flash {
 }
 .er-float.er-f-tag-weak {
   color: #9a9a9a;
+}
+/* Clash (2026-12-16, Hadar's screenshot): a big orange STRONG! in a dark outline, a plain grey WEAK */
+.er-clash .er-float.er-f-tag-strong {
+  font-family: var(--display);
+  font-size: 30px;
+  letter-spacing: 0.02em;
+  color: #ffb02e;
+  -webkit-text-stroke: 1.5px #4a1606;
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 0 #4a1606,
+    0 0 12px rgba(255, 110, 30, 0.85);
+}
+.er-clash .er-float.er-f-tag-weak {
+  font-family: var(--display);
+  font-size: 20px;
+  color: #c9c9c9;
+  -webkit-text-stroke: 1px #222;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 2px #000;
+}
+.er-clash .er-float.er-f-strong {
+  font-size: 40px;
+  color: #ffcf5a;
+  -webkit-text-stroke: 1.5px #4a1606;
+  paint-order: stroke fill;
 }
 .er-float.er-f-sky {
   color: var(--frost);
@@ -2089,4 +2115,96 @@ div.er-ce-flash {
 .er-has-bg .er-stage .er-shade,
 .er-has-bg .er-stage .er-floor {
   display: none;
+}
+
+/* Clash combo banner (2026-12-16, Hadar: "add a combo damage on each sequence"): COMBO 4 over ATTACK x1.3 */
+.er-clash .er-combo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: 50% 60%;
+  margin-top: -18px;
+}
+.er-cb-n {
+  font-family: var(--display);
+  font-size: 44px;
+  line-height: 0.9;
+  color: #ffd27a;
+  background: linear-gradient(180deg, #fff3c4 0%, #ffbf3c 45%, #e0601a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 1px #3a1405) drop-shadow(0 2px 0 #3a1405) drop-shadow(0 0 10px rgba(255, 120, 40, 0.8));
+}
+.er-cb-n small {
+  font-size: 26px;
+  margin-right: 4px;
+}
+.er-cb-x {
+  margin-top: 2px;
+  font-family: var(--display);
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow:
+    0 0 2px #000,
+    0 2px 3px #000,
+    0 0 8px rgba(0, 0, 0, 0.8);
+}
+
+/* Clash hit effects (2026-12-16, Hadar: "look at the image and add these animations based on the attack type") */
+.er-beam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  mix-blend-mode: screen;
+  border-radius: 40% 40% 20% 20%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--c) 70%, transparent) 20%,
+    color-mix(in srgb, var(--c) 45%, transparent) 75%,
+    transparent 100%
+  );
+  filter: blur(3px);
+}
+.er-burst {
+  position: absolute;
+  left: -60px;
+  top: -60px;
+  width: 120px;
+  height: 120px;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff 0%, #fff6c8 16%, rgba(255, 200, 90, 0.7) 32%, transparent 60%),
+    repeating-conic-gradient(rgba(255, 240, 190, 0.85) 0deg 5deg, transparent 5deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 30%, transparent 100%);
+}
+.er-ce-ring {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: 44px;
+  height: 32px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+  mix-blend-mode: screen;
+  border: 3px solid var(--ec);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ec) 55%, transparent), transparent);
+  box-shadow:
+    0 0 14px var(--ec),
+    inset 0 0 12px var(--ec);
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-beam,
+  .er-burst {
+    display: none;
+  }
 }

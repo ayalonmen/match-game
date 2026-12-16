@@ -6,7 +6,7 @@ import { DIFFICULTY, rulesFor, type Difficulty, type Rules } from './rules';
   Clash (2026-12-16, Hadar: "make a plan to create a version of ember ruins with the Empires & Puzzles rules ...
   make 3 enemies instead of one"; plan approved the same day). A second fight mode beside the approved Vexa fight:
   three enemies stand over the board, every rune attacks the enemy above its column, and the runes carry elements.
-  - The five runes form a cycle, each beating the next: blade > vial > ember > ruby > ward > blade.
+  - The runes carry factions (see FACTION below; the first plan had a five-rune cycle).
   - Board rules as in that game (2026-12-16, Hadar: "I want to make the rules and animations identical to Empires &
     Puzzles in the gameplay board mechanics"):
   - Every rune only attacks (no healing or armor from wards and vials). Each matched rune flies up its own column
@@ -20,22 +20,57 @@ import { DIFFICULTY, rulesFor, type Difficulty, type Rules } from './rules';
   Everything here is pure; the controller decides with the seeded RNG before anything animates.
 */
 
-/** Each rune beats the next one in the cycle (and the last beats the first). */
-export const ELEMENT_CYCLE: readonly Rune[] = ['blade', 'vial', 'ember', 'ruby', 'ward'];
+/**
+ * Factions (2026-12-16, Hadar: "add factions to the heros and enemies based on the colors ... create rules"), as in
+ * Empires & Puzzles: Fire beats Nature, Nature beats Frost, Frost beats Fire; Light and Blood each beat the other.
+ */
+export type Faction = 'fire' | 'nature' | 'frost' | 'light' | 'blood';
+export const FACTION: Record<Rune, Faction> = {
+  ember: 'fire',
+  vial: 'nature',
+  ward: 'frost',
+  blade: 'light',
+  ruby: 'blood',
+};
+export const FACTION_NAME: Record<Faction, string> = {
+  fire: 'Fire',
+  nature: 'Nature',
+  frost: 'Frost',
+  light: 'Light',
+  blood: 'Blood',
+};
+/** Each rune and the one it hits hard. */
+const STRONG_VS: Record<Rune, Rune> = { ember: 'vial', vial: 'ward', ward: 'ember', blade: 'ruby', ruby: 'blade' };
+/** The order the intro draws them in: the triangle, then the pair. */
+export const ELEMENT_CYCLE: readonly Rune[] = ['ember', 'vial', 'ward', 'blade', 'ruby'];
 
-/** The rune that `rune` beats. */
-export const beats = (rune: Rune): Rune => ELEMENT_CYCLE[(ELEMENT_CYCLE.indexOf(rune) + 1) % ELEMENT_CYCLE.length];
-/** The rune that beats `rune`. */
-export const beatenBy = (rune: Rune): Rune =>
-  ELEMENT_CYCLE[(ELEMENT_CYCLE.indexOf(rune) + ELEMENT_CYCLE.length - 1) % ELEMENT_CYCLE.length];
+/** The rune that `rune` hits hard. */
+export const beats = (rune: Rune): Rune => STRONG_VS[rune];
+/** The rune that hits `rune` hard. */
+export const beatenBy = (rune: Rune): Rune => (Object.keys(STRONG_VS) as Rune[]).find((r) => STRONG_VS[r] === rune)!;
 
 export type Affinity = 'strong' | 'weak' | 'even';
 
 /** How a rune fares against an enemy of the given element. */
 export function affinity(rune: Rune, element: Rune): Affinity {
-  if (beats(rune) === element) return 'strong';
-  if (beatenBy(rune) === element) return 'weak';
+  if (STRONG_VS[rune] === element) return 'strong';
+  // Light and Blood hit each other hard: neither is weak
+  if (STRONG_VS[element] === rune) return 'weak';
   return 'even';
+}
+
+/** An enemy's attack on a hero: x2 on the faction it beats, x0.5 on the one that beats it (rounded). */
+export function attackOnHero(
+  dmg: number,
+  element: Rune,
+  heroRune: Rune,
+  C: Pick<ClashRules, 'strongMult' | 'weakMult'>,
+) {
+  const a = affinity(element, heroRune);
+  return {
+    dmg: Math.max(1, Math.round(dmg * (a === 'strong' ? C.strongMult : a === 'weak' ? C.weakMult : 1))),
+    affinity: a,
+  };
 }
 
 /** An enemy's special: fired when its charge bar is full, in place of its basic attack. */

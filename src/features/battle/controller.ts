@@ -33,7 +33,10 @@ import {
   chargePerRune,
   chargeAfterTurn,
   basicAttack,
-  beats,
+  affinity,
+  attackOnHero,
+  FACTION,
+  FACTION_NAME,
   beatenBy,
   clashForge,
   clashSlot,
@@ -344,9 +347,16 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
           ? `<img class="er-ce-img er-ce-portrait" src="${esc(art)}" alt="${esc(e.name)}"><img class="er-ce-flash er-ce-portrait" src="${esc(art)}" alt="">`
           : `<div class="er-ce-img er-ce-sigil"><img src="${IMG[e.element]}" alt="${esc(e.name)}"></div><div class="er-ce-flash"></div>`;
     return `<div class="er-ce er-el-${e.element}${sp ? ' er-ce-sp' : ''}" data-foe="${k}"${sp?.base ? ` style="--sp-base:${sp.base}"` : ''} role="button" aria-label="${esc(e.name)}: aim powers here">
+      <div class="er-ce-ring"></div>
       <div class="er-ce-fig"><div class="er-ce-body">${body}</div></div>
       <div class="er-ce-card">
-        <div class="er-ce-top"><span class="er-ce-el" title="${RUNE_PLURAL[beatenBy(e.element)]} hit hard, ${RUNE_PLURAL[beats(e.element)]} are resisted"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span><span class="er-ce-cd" title="Turns until she attacks">${e.every}</span></div>
+        <div class="er-ce-top"><span class="er-ce-el" title="${FACTION_NAME[FACTION[e.element]]}: ${RUNE_PLURAL[beatenBy(e.element)]} hit hard${RUNES.filter(
+          (r) => affinity(r, e.element) === 'weak',
+        )
+          .map((r) => `, ${RUNE_PLURAL[r]} are weak`)
+          .join(
+            '',
+          )}"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span><span class="er-ce-cd" title="Turns until she attacks">${e.every}</span></div>
         <div class="er-bar er-ce-hp"><b></b><i></i><span class="er-num"></span></div>
         <div class="er-ce-mana"><i></i></div>
         <div class="er-ce-chips"><span class="er-ce-burn" hidden></span><span class="er-ce-rage" hidden>Enraged</span></div>
@@ -556,6 +566,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const heroOf = (t: Rune) => HEROES.find((h) => h.rune === t);
   /** Clash: the runes a hero in the party fights with (any other rune hits for `unfieldedAtk`). */
   const FIELDED = new Set<Rune>(HEROES.map((h) => h.rune));
+  /** Clash: the board drops upward. */
+  const UP = !!CL;
   function appXY(el: Element): [number, number] {
     const a = app.getBoundingClientRect(),
       b = el.getBoundingClientRect();
@@ -676,12 +688,13 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const jobs: Promise<void>[] = [];
     for (let c = 0; c < COLS; c++)
       for (let r = ROWS - 1; r >= 0; r--) {
+        // Clash: the runes rise in from under the board (the board drops upward)
         const t = tile(r, c),
-          start = -s * (1.2 + (ROWS - 1 - r) * 1.15),
-          delay = c * 0.06 + (ROWS - 1 - r) * 0.05;
+          start = UP ? (ROWS - 1) * s + s * (1.2 + r * 1.15) : -s * (1.2 + (ROWS - 1 - r) * 1.15),
+          delay = c * 0.06 + (UP ? r : ROWS - 1 - r) * 0.05;
         gsap.set(t.el, { y: start, opacity: 1 });
         jobs.push(
-          fall(t.el, r * s, (r * s - start) / s, delay).then(() => {
+          fall(t.el, r * s, Math.abs(r * s - start) / s, delay).then(() => {
             land(t.el, 2, t.type, r, c);
             if (r === 0) tone(330 + c * 40, 0.05, 'sine', 0.05);
           }),
@@ -783,33 +796,40 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   async function collapse() {
     const jobs: { t: Tile; r: number; c: number; dist: number; order: number }[] = [];
+    // Clash (2026-12-16, Hadar: "flip the drop direction of the board. pieces move up when new ones drop"): runes
+    // slide up to fill the gaps and new ones rise from under the board; otherwise they fall from above.
+    const inc = UP ? 1 : -1,
+      first = UP ? 0 : ROWS - 1,
+      edge = UP ? ROWS : -1;
+    const fresh = (r: number, c: number) =>
+      makeTile(
+        RUNES[rand(RUNES.length)],
+        r,
+        c,
+        'ruby',
+        (CL ? null : spawnCharge(rng, chargedOnBoard(), o.lightningChance, N.lightningMax ?? LIGHTNING.max)) ??
+          undefined,
+      );
     for (let c = 0; c < COLS; c++) {
-      let w = ROWS - 1,
+      let w = first,
         order = 0;
-      for (let r = ROWS - 1; r >= 0; r--)
+      for (let r = first; r !== edge; r += inc)
         if (grid[r][c]) {
           if (w !== r) {
             const t = tile(r, c);
             grid[w][c] = t;
             grid[r][c] = null;
-            jobs.push({ t, r: w, c, dist: w - r, order: order++ });
+            jobs.push({ t, r: w, c, dist: Math.abs(w - r), order: order++ });
           }
-          w--;
+          w += inc;
         }
-      for (let r = w; r >= 0; r--) {
-        // new runes wait just above the board (it clips them) in a loose stack
-        const t = makeTile(
-            RUNES[rand(RUNES.length)],
-            r,
-            c,
-            'ruby',
-            (CL ? null : spawnCharge(rng, chargedOnBoard(), o.lightningChance, N.lightningMax ?? LIGHTNING.max)) ??
-              undefined,
-          ),
-          startY = (r - w - 1) * s * 1.12 - s * 0.15;
+      for (let r = w, n = 0; r !== edge; r += inc, n++) {
+        // new runes wait just past the board's edge (it clips them) in a loose stack
+        const t = fresh(r, c),
+          startY = UP ? (ROWS + n * 1.12 + 0.15) * s : (r - w - 1) * s * 1.12 - s * 0.15;
         gsap.set(t.el, { y: startY });
         grid[r][c] = t;
-        jobs.push({ t, r, c, dist: (r * s - startY) / s, order: order++ });
+        jobs.push({ t, r, c, dist: Math.abs(r * s - startY) / s, order: order++ });
       }
     }
     if (!jobs.length) return;
@@ -913,13 +933,22 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     amt = Math.max(1, Math.round(amt));
     f.hp = Math.max(0, f.hp - amt);
     const [x, y] = foeXY(k);
+    hitFlash(x, y, tag === 'strong');
     float(amt, tag === 'strong' ? 'strong' : tag === 'weak' ? 'weak' : cls, x, y - 10);
-    if (tag === 'strong') float('Strong', 'tag-strong', x, y - 40);
-    else if (tag === 'weak') float('Resisted', 'tag-weak', x, y - 34);
+    if (tag === 'strong') float('Strong!', 'tag-strong', x, y - 40);
+    else if (tag === 'weak') float('Weak', 'tag-weak', x, y - 34);
     const body = pods[k].querySelector('.er-ce-body')!,
       flash = pods[k].querySelector('.er-ce-flash'),
       hurtImg = pods[k].querySelector('.er-ce-hurt');
     const push = tag === 'strong' ? 12 : tag === 'weak' ? 4 : 8;
+    // the ring of her faction's colour flaring on the ground under her (the burst is drawn first, under the numbers)
+    const ringEl = pods[k].querySelector('.er-ce-ring');
+    if (ringEl && !reduce)
+      gsap.fromTo(
+        ringEl,
+        { opacity: tag === 'weak' ? 0.5 : 1, scale: 0.7 },
+        { opacity: 0, scale: tag === 'strong' ? 1.25 : 1.1, duration: 0.7, ease: 'power2.out' },
+      );
     gsap.fromTo(
       body,
       { x: push, rotation: push / 4 },
@@ -1002,7 +1031,11 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   function showCombo(n: number, m: number) {
     const el = $('.er-combo');
-    el.textContent = `Combo ${n} · ×${m.toFixed(2).replace(/0$/, '')}`;
+    const x = m.toFixed(2).replace(/0$/, '');
+    // Clash (Hadar: "add a combo damage on each sequence"): COMBO n over ATTACK xm, as in Empires & Puzzles
+    if (CL)
+      el.innerHTML = `<span class="er-cb-n"><small>Combo</small>${n}</span><span class="er-cb-x">Attack ×${x}</span>`;
+    else el.textContent = `Combo ${n} · ×${x}`;
     gsap.killTweensOf(el);
     gsap.fromTo(el, { opacity: 1, scale: 1.5 }, { scale: 1, duration: 0.25, ease: 'back.out(3)' });
     gsap.to(el, { opacity: 0, duration: 0.4, delay: 0.9 });
@@ -1382,6 +1415,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     let skulls = 0;
     // bottom rows first, left to right, as a volley
     const order = [...cells].sort((a, b) => rc(b)[0] - rc(a)[0] || rc(a)[1] - rc(b)[1]);
+    const beamed = new Set<number>();
     for (const k of order) {
       const [r, c] = rc(k),
         t = type(r, c);
@@ -1408,6 +1442,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       }
       if (open) sky[t] = (sky[t] ?? 0) + 1;
       else charge[t] = (charge[t] ?? 0) + 1;
+      if (!beamed.has(c)) {
+        beamed.add(c);
+        shaft(x, ty, y, TRAIL[t]);
+      }
       breakFx(t, x, y, 0.6);
       el.style.opacity = '0';
       const p = document.createElement('img');
@@ -1480,6 +1518,44 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
    * other frame a faint copy of the rune is left where it was, and fades and shrinks away.
    */
   let trailTick = 0;
+  /** Clash: a shaft of the rune's colour up its column, from the board to where the volley lands (the screenshot). */
+  function shaft(x: number, top: number, bottom: number, col: string) {
+    if (reduce) return;
+    const d = document.createElement('div');
+    d.className = 'er-beam';
+    d.style.setProperty('--c', col);
+    d.style.width = s * 0.9 + 'px';
+    d.style.height = Math.max(20, bottom - top + s * 0.5) + 'px';
+    fx.appendChild(d);
+    gsap.set(d, { x: x - s * 0.45, y: top });
+    gsap.fromTo(d, { opacity: 0, scaleX: 0.4 }, { opacity: 0.75, scaleX: 1, duration: 0.12, ease: 'power1.out' });
+    gsap.to(d, {
+      opacity: 0,
+      scaleX: 0.2,
+      duration: 0.6,
+      delay: 0.25,
+      ease: 'power1.in',
+      onComplete: () => d.remove(),
+    });
+  }
+  /** Clash: where a hit lands, a white-gold burst with rays; bigger on a Strong! hit (the screenshot). */
+  function hitFlash(x: number, y: number, big: boolean) {
+    if (reduce) return;
+    const d = document.createElement('div');
+    d.className = 'er-burst';
+    fx.appendChild(d);
+    const sc = big ? 1.6 : 1;
+    gsap.set(d, { x, y, rotation: Math.random() * 360 });
+    gsap.fromTo(d, { scale: 0.2 * sc, opacity: 1 }, { scale: sc, duration: 0.18, ease: 'power2.out' });
+    gsap.to(d, {
+      opacity: 0,
+      scale: sc * 1.25,
+      duration: 0.35,
+      delay: 0.14,
+      ease: 'power1.in',
+      onComplete: () => d.remove(),
+    });
+  }
   function afterimage(src: string, x: number, y: number, scale: number, col?: string) {
     if (reduce) return;
     // a soft streak in the rune's colour, every frame (Hadar: "need more color faded trail on each attack")
@@ -1708,8 +1784,23 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     await tw(body, { scale: 1.1, y: -6, duration: 0.16, ease: 'power3.in' });
     gsap.to(body, { scale: 1, y: 0, duration: 0.35, ease: 'power2.out' });
     clawFx(k);
-    hurt(basicAttack(f.def!, f.hp, f.max));
+    hurt(onHero(k, basicAttack(f.def!, f.hp, f.max)));
     await wait(320);
+  }
+  /** Clash: an enemy's hit lands on one hero (seeded pick); her faction makes it Strong! or Weak against that hero's. */
+  function onHero(k: Zone, dmg: number) {
+    const h = HEROES[rand(HEROES.length)],
+      r = attackOnHero(dmg, S.foes[k].def!.element, h.rune, CL!),
+      card = root.querySelector<HTMLElement>(`.er-hc[data-h=${h.id}]`)!;
+    const [x, y] = appXY(card);
+    gsap.fromTo(
+      card,
+      { y: -10, filter: 'brightness(2.2) sepia(1) hue-rotate(-30deg)' },
+      { y: 0, filter: 'none', duration: 0.45, ease: 'power2.out' },
+    );
+    if (r.affinity === 'strong') float('Strong!', 'tag-strong', x, y - 50);
+    else if (r.affinity === 'weak') float('Weak', 'tag-weak', x, y - 44);
+    return r.dmg;
   }
   /** A slash of the enemy's colour across the party bar. */
   function clawFx(k: Zone) {
@@ -1736,7 +1827,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     shake();
     if (sp.dmg) {
       clawFx(k);
-      hurt(sp.dmg);
+      hurt(onHero(k, sp.dmg));
     }
     if (sp.curse) await curse(sp.curse, appXY(body));
     if (sp.allyCharge)
@@ -3580,16 +3671,14 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   function clashIntro() {
     overlay.hidden = false;
-    const cycle = ['blade', 'vial', 'ember', 'ruby', 'ward', 'blade'] as Rune[];
-    const ring = cycle
-      .map((r) => `<img class="er-cyc" src="${IMG[r]}" alt="${r}">`)
-      .join('<b class="er-cyc-arr">›</b>');
+    const cyc = (r: Rune) => `<img class="er-cyc" src="${IMG[r]}" alt="${FACTION_NAME[FACTION[r]]}">`;
+    const ring = `${(['ember', 'vial', 'ward', 'ember'] as Rune[]).map(cyc).join('<b class="er-cyc-arr">›</b>')}<br>${cyc('blade')}<b class="er-cyc-arr">⇄</b>${cyc('ruby')}`;
     const charges = HEROES.map((h) => `${esc(h.name)} from ${RUNE_PLURAL[h.rune]}`);
     overlay.innerHTML = `<div class="er-card er-clash-intro"><h1>${esc(o.introTitle)}</h1><p class="er-sub">${esc(o.introSub)}</p>
     <ul>
       <li><div class="er-mini er-mini-stone">2</div><span>Two waves: first the two side enemies, three columns each. When both fall, the one in the middle steps in alone over five columns.</span></li>
       <li><img src="${IMG.blade}" alt=""><span>Swipe to match 3 or more. Every rune flies straight up its column and hits the enemy above it, for its hero's attack (1 if no hero of that rune fights). Each combo adds 10%.</span></li>
-      <li><div class="er-cycle">${ring}</div><span>Each rune beats the next: a strong hit does double, a resisted one half. The rune on each enemy's card is her element.</span></li>
+      <li><div class="er-cycle">${ring}</div><span>Factions: Fire beats Nature, Nature beats Frost, Frost beats Fire; Light and Blood beat each other. Strong! does double, Weak half, both ways: her attacks on your heroes too. The rune on each enemy's card is her faction.</span></li>
       <li><img src="${IMG.vial}" alt=""><span>Runes only attack: healing and armor come from the heroes' powers. Runes in a column with no enemy above it fly into open sky: no hit, double charge.</span></li>
       <li><img class="er-face-mini" src="${esc(HEROES[HEROES.length - 1].face)}" alt=""><span>Heroes charge from their rune (${charges.join(', ')}), rubies charge everyone. Tap an enemy to aim the powers, then a full portrait.</span></li>
       <li><div class="er-mini er-mini-stone">!</div><span>The number on each enemy is turns until she attacks. Her bar fills from the runes that hit her; full, she fires her special.</span></li>
