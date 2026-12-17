@@ -138,9 +138,11 @@ export interface EnemyDef {
 
 export interface EnemySprite {
   src: string;
-  cols: number;
-  rows: number;
-  aspect: number;
+  /** Frames across and down (default 1 each: a still picture, such as a miniature on its stand). */
+  cols?: number;
+  rows?: number;
+  /** One frame's width over its height (default: measured from the picture once it loads). */
+  aspect?: number;
   /** Frames a second (default 12). */
   fps?: number;
   /** The width of her platform over the frame's width (default 1): she is sized so it spans her columns. */

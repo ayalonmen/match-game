@@ -3,6 +3,8 @@ export {
   RuneBattle,
   HEROES,
   partyFor,
+  CLASH_LINEUP,
+  CLASH_BACKGROUND,
   type RuneBattleProps,
   type HeroDef,
   type HeroId,

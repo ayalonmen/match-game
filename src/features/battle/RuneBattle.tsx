@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { clashRulesFor, rulesFor, type Difficulty, type EnemyDef, type FateId, type Rules } from '../engine';
 import { mountBattle, type BattleHandle, type BattleResult, type FigureFraming } from './controller';
 import { partyFor, type HeroId, type PartyOverrides } from './heroes';
+import { CLASH_BACKGROUND, CLASH_LINEUP } from './clash-lineup';
 import vexaImg from './assets/vexa.webp';
 import './battle.css';
 
@@ -27,7 +28,8 @@ export interface RuneBattleProps {
    * 'classic', the approved Vexa fight. A host's own `rules` decide by their `clash` field instead.
    */
   mode?: 'classic' | 'clash';
-  /** Clash: the three enemies, left to right (default the Drowned, Vexa and Edda, `CLASH_ENEMIES`). */
+  /** Clash: the three enemies, left to right (default Hadar's line-up, `CLASH_LINEUP`: the Ash Percher, the Velvet
+   * Duelist and the Ember Prowler). A `sprite` with one frame is a still picture, such as a miniature on its stand. */
   enemies?: [EnemyDef, EnemyDef, EnemyDef];
   difficulty?: Difficulty;
   /** Every number, for a host that tunes the fight itself; wins over wards / difficulty. */
@@ -188,11 +190,12 @@ export function RuneBattle(props: RuneBattleProps) {
     const el = host.current;
     if (!el) return;
     const s = JSON.parse(setup) as typeof props & { hasContinue: boolean; ownArt: boolean };
+    const clash = s.rules ? !!s.rules.clash : s.mode === 'clash';
     const h = mountBattle(el, {
       rules:
         s.rules ??
-        (s.mode === 'clash'
-          ? clashRulesFor({ difficulty: s.difficulty, enemies: s.enemies })
+        (clash
+          ? clashRulesFor({ difficulty: s.difficulty, enemies: s.enemies ?? CLASH_LINEUP })
           : rulesFor({ wards: s.wards, difficulty: s.difficulty, enemyName: s.enemyName })),
       heroes: partyFor(s.party, s.members),
       enemyName: s.enemyName!,
@@ -200,7 +203,8 @@ export function RuneBattle(props: RuneBattleProps) {
       enemyFigure: s.enemyFigure,
       enemyFigureHurt: s.enemyFigureHurt,
       stageImage: s.stageImage,
-      background: s.background,
+      // Clash paints Hadar's moonlit hall unless the host gave a background (or a stage of its own)
+      background: s.background ?? (clash && !s.stageImage ? CLASH_BACKGROUND : undefined),
       // the enemy card shows the host's own art when it gave some, else the figure
       cardImage: s.ownArt && s.enemyFigure ? s.enemyImage : undefined,
       figureFraming: s.figureFraming,

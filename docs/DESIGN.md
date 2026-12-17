@@ -182,6 +182,13 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   the piece trembles, its shatter strip plays over 1.6s, then the camera lets go and the clock resumes (about 2.7s).
   No name card, no glow: the breaking blow skips her hit flash, and frozen numbers and beams are hidden meanwhile.
   Two pieces broken by one strike play one after the other. Reduced motion: the piece just goes.
+- The game's fight (2026-12-17, Ayalon: "I want this as the new mode for the game instead of the match we have now"):
+  Hadar's line-up ships with the module (`CLASH_LINEUP`, art in `battle/assets/clash/`) with the moonlit hall
+  (`CLASH_BACKGROUND`), so `mode="clash"` with no `enemies` or `background` plays the demo's fight. A host's own
+  enemy can be a still picture (Ayalon: "miniature images", a figure on its round stand, cut out): a `sprite` with
+  one frame (`cols` / `rows` default 1, `aspect` measured from the picture when left out) sizes by its stand like
+  Hadar's sheets (`base`: the stand's width over the picture's). A boss given a still keeps her armor health (the
+  violet bar) but has no pieces to break.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

@@ -346,9 +346,13 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
     const art = e.figure ?? e.portrait;
     const sp = e.sprite;
     // an animated sheet: one frame shows through a box of the frame's shape, stepped by CSS (battle.css)
+    // a still picture (one frame) doesn't step; its shape is measured once it loads when the host didn't give it
+    const cols = sp?.cols ?? 1,
+      rows = sp?.rows ?? 1,
+      still = cols * rows === 1 ? ' er-ce-still' : '';
     const sheet = (cls: string) =>
       sp
-        ? `<div class="er-ce-sprite ${cls}" style="--sp-img:url('${esc(sp.src)}');--sp-c:${sp.cols};--sp-r:${sp.rows};--sp-ar:${sp.aspect};--sp-t:${((sp.cols * sp.rows) / (sp.fps ?? 12)).toFixed(3)}s"${cls === 'er-ce-img' ? ` role="img" aria-label="${esc(e.name)}"` : ''}>${cls === 'er-ce-img' ? armor : ''}</div>`
+        ? `<div class="er-ce-sprite ${cls}${still}" style="--sp-img:url('${esc(sp.src)}');--sp-c:${cols};--sp-r:${rows};--sp-ar:${sp.aspect ?? 1};--sp-t:${((cols * rows) / (sp.fps ?? 12)).toFixed(3)}s"${cls === 'er-ce-img' ? ` role="img" aria-label="${esc(e.name)}"` : ''}>${cls === 'er-ce-img' ? armor : ''}</div>`
         : '';
     // her armor pieces over the sprite (their boxes are in percent of the sprite frame); the outer ones, which break
     // first, on top
@@ -503,6 +507,21 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         right: $('.er-pod[data-foe=right]'),
         vexa: $('.er-vexa-mark'),
       };
+  // a picture given without its shape (a still miniature, say): measure it and size her box to it
+  if (CL)
+    CL.enemies.forEach((e, i) => {
+      const sp = e.sprite;
+      if (!sp || sp.aspect) return;
+      const img = new Image();
+      img.onload = () => {
+        if (!img.naturalHeight) return;
+        const ar = img.naturalWidth / (sp.cols ?? 1) / (img.naturalHeight / (sp.rows ?? 1));
+        pods[ZONES[i]]
+          .querySelectorAll<HTMLElement>('.er-ce-sprite')
+          .forEach((el) => el.style.setProperty('--sp-ar', String(ar)));
+      };
+      img.src = sp.src;
+    });
   const muted = !!o.muted;
   let S!: State;
   let grid: (Tile | null)[][] = [];

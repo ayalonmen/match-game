@@ -2100,6 +2100,9 @@ div.er-ce-flash:not(.er-ce-sprite) {
     er-sp-x calc(var(--sp-t) / var(--sp-r)) steps(var(--sp-c)) infinite,
     er-sp-y var(--sp-t) steps(var(--sp-r)) infinite;
 }
+.er-ce-sprite.er-ce-still {
+  animation: none;
+}
 .er-ce-sprite.er-ce-img {
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
 }
