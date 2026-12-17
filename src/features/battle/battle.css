@@ -1023,6 +1023,8 @@
   pointer-events: none;
   z-index: 5;
   overflow: hidden;
+  /* its bursts and numbers repaint on their own, not the stage under them (2026-12-17, laggy hits) */
+  contain: layout paint;
 }
 .er-proj {
   position: absolute;
@@ -1118,6 +1120,7 @@
   pointer-events: none;
   z-index: 6;
   max-width: none;
+  will-change: transform;
 }
 .er-cutin {
   position: absolute;
@@ -2038,24 +2041,7 @@ div.er-ce-flash:not(.er-ce-sprite) {
 .er-tile.er-ch-shard img {
   filter: drop-shadow(0 0 5px rgba(255, 205, 110, 0.95)) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7));
 }
-/* the fading trail behind a flying rune (Clash) */
-.er-proj.er-ghost {
-  pointer-events: none;
-  mix-blend-mode: screen;
-  filter: blur(0.5px) brightness(1.3);
-}
-/* the coloured streak behind each attacking rune (2026-12-16, Hadar: "need more color faded trail on each attack") */
-.er-streak {
-  position: absolute;
-  left: -22px;
-  top: -22px;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  pointer-events: none;
-  mix-blend-mode: screen;
-  background: radial-gradient(circle, var(--c) 0%, color-mix(in srgb, var(--c) 45%, transparent) 40%, transparent 70%);
-}
+/* the trail behind a flying rune (ghosts and streaks) is drawn on the particle canvas since 2026-12-17 */
 /* Clash (2026-12-16, Hadar's sprite sheets): animated cutouts on their stone bases, as in Empires & Puzzles, each
    one's card under her base. Each is sized so her platform spans her columns ("make sure the size is by the size of
    the platform"), unless the stage is too short for that. */
