@@ -891,6 +891,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     await Promise.all(jobs);
   }
   function layout() {
+    if (TEST) placeTest();
     // The board frame art: the grid's place in it, and how far the visible frame reaches past the grid (in cells).
     const FR = { left: 89 / 1312, top: 119 / 1199, w: 1133 / 1312, h: 969 / 1199 };
     const visW = (1226 / 1133) * COLS,
@@ -4450,6 +4451,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   /** Only her: the others gone, her wave on, her first look kept to come back to. */
   function enterTest() {
     const k = TEST!;
+    app.classList.add('er-testing');
+    placeTest();
     for (const z of ZONES) {
       if (z === k) continue;
       S.foes[z].alive = false;
@@ -4461,6 +4464,13 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const body = pods[k].querySelector('.er-ce-body');
     if (!testLook.has(k) && body) testLook.set(k, { html: body.innerHTML, cls: pods[k].className });
     testMarks();
+  }
+  /** The bench lies over the top of the (dimmed) board, in the app, not the stage, so it never covers her. */
+  function placeTest() {
+    const panel = root.querySelector<HTMLElement>('.er-test');
+    if (!panel) return;
+    if (panel.parentElement !== app) app.append(panel);
+    panel.style.top = `${boardWrap.offsetTop + 8}px`;
   }
   /** Back to her first self, full health. */
   function testReset(k: Zone) {

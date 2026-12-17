@@ -2688,7 +2688,7 @@ div.er-ce-flash:not(.er-ce-sprite) {
   position: absolute;
   left: max(8px, env(safe-area-inset-left, 0px));
   right: max(8px, env(safe-area-inset-right, 0px));
-  bottom: 6px;
+  top: 50%;
   z-index: 6;
   display: grid;
   gap: 5px;
@@ -2750,5 +2750,10 @@ div.er-ce-flash:not(.er-ce-sprite) {
 }
 .er-test.er-busy button {
   opacity: 0.45;
+  pointer-events: none;
+}
+/* the board sits dim and still under the bench: only her buttons play */
+.er-testing .er-board-wrap {
+  opacity: 0.25;
   pointer-events: none;
 }
