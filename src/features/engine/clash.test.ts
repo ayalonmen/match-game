@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  phaseDef,
+  phaseOrder,
+  phasesReached,
   CLASH_ENEMIES,
   ELEMENT_CYCLE,
   RUNES,
@@ -152,5 +155,47 @@ describe('clash armor', () => {
     expect(soak([0, 40], 100, 45)).toEqual({ armor: [0, 0], hp: 100, broke: 1 });
     expect(soak([0, 0], 100, 30)).toEqual({ armor: [0, 0], hp: 70, broke: -1 });
     expect(soak([], 5, 30)).toEqual({ armor: [], hp: 0, broke: -1 });
+  });
+});
+
+describe('enemy phases', () => {
+  const base = CLASH_ENEMIES[1];
+  const phases = phaseOrder([
+    { at: 0.3, name: 'Inferno', power: 1.5 },
+    { at: 0.5, name: 'Fury', element: 'ember', power: 1.25 },
+    { at: 1.2 },
+  ]);
+  it('orders them highest mark first and drops marks outside 0..1', () => {
+    expect(phases.map((p) => p.at)).toEqual([0.5, 0.3]);
+  });
+  it('counts the marks her health has dropped to, never going back', () => {
+    expect(phasesReached(phases, 0, 60, 100)).toBe(0);
+    expect(phasesReached(phases, 0, 50, 100)).toBe(1);
+    expect(phasesReached(phases, 0, 20, 100)).toBe(2); // one big blow past both
+    expect(phasesReached(phases, 1, 90, 100)).toBe(1);
+    expect(phasesReached(phases, 0, 0, 100)).toBe(0); // she fell: no change
+  });
+  it('makes her new self from her first one, power not stacking', () => {
+    const fury = phaseDef(base, phases[0]);
+    expect(fury.name).toBe('Fury');
+    expect(fury.element).toBe('ember');
+    expect(fury.atk).toBe(Math.round(base.atk * 1.25));
+    expect(fury.special.dmg).toBe(Math.round(base.special.dmg! * 1.25));
+    const inferno = phaseDef(base, phases[1]);
+    expect(inferno.element).toBe(base.element); // left out: stays her first rune
+    expect(inferno.atk).toBe(Math.round(base.atk * 1.5));
+    expect(inferno.hp).toBe(base.hp);
+  });
+  it('keeps her stand and armor pieces on a new figure', () => {
+    const b = {
+      ...base,
+      sprite: {
+        src: 'idle.webp',
+        base: 0.9,
+        armor: [{ src: 'a.webp', frames: 4, box: [0, 0, 10, 10] as [number, number, number, number] }],
+      },
+    };
+    const d = phaseDef(b, { at: 0.5, sprite: { src: 'p2.webp', cols: 4, rows: 4 } });
+    expect(d.sprite).toMatchObject({ src: 'p2.webp', base: 0.9, armor: b.sprite.armor });
   });
 });

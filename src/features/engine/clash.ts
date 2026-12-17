@@ -134,6 +134,78 @@ export interface EnemyDef {
   /** An animated cutout: a sheet of `cols` x `rows` frames (transparent), played left to right, top to bottom, in a
    * loop. `aspect` is one frame's width over its height. Wins over `figure`. */
   sprite?: EnemySprite;
+  /**
+   * Her phases (2026-12-17, Ayalon: "reaching 50% or reaching 30% ... a new idle and hit animation because the new
+   * phase can be a different look"): as her health drops to each mark she changes, once, in order of `at` (highest
+   * first). Unset: she stays as she is.
+   */
+  phases?: EnemyPhase[];
+}
+
+/** One of her phases: what changes once her health drops to `at` of her full. Anything left out stays as it was. */
+export interface EnemyPhase {
+  /** The mark, a share of her full health (0.5 is half). */
+  at: number;
+  name?: string;
+  title?: string;
+  /** Her new rune (faction). */
+  element?: Rune;
+  /** Her attacks and her special hit this many times harder than her first phase's (default 1). */
+  power?: number;
+  /** The banner's second line as she changes (default: her new name). */
+  banner?: string;
+  /** Her change: a sheet played once, in place of her idle, while the fight waits. */
+  change?: SpriteMove;
+  /** Her new figure (idle and moves). Unset: the one she had. Her armor pieces and stand stay. */
+  sprite?: EnemySprite;
+  /** A clip before her change: a slanted comic panel, or the whole screen (`full`). */
+  cut?: PhaseCut;
+}
+
+/** A clip played before a phase change (as the Battle node's comic panel). */
+export interface PhaseCut {
+  src: string;
+  /** Fill the screen, straight, in place of the slanted comic panel. */
+  full?: boolean;
+  caption?: string;
+  sfx?: string;
+  sfxAt?: number;
+  /** Play the clip's own sound (default true). */
+  sound?: boolean;
+}
+
+/** Her phases in the order they come: highest mark first, marks outside (0, 1) left out. */
+export function phaseOrder(phases: readonly EnemyPhase[] | undefined): EnemyPhase[] {
+  return (phases ?? []).filter((p) => p.at > 0 && p.at < 1).sort((a, b) => b.at - a.at);
+}
+
+/** How many of her phases (in `phaseOrder`) she has reached at `hp` of `max`: never fewer than `from`. */
+export function phasesReached(phases: readonly EnemyPhase[], from: number, hp: number, max: number): number {
+  let n = from;
+  while (n < phases.length && hp > 0 && hp <= phases[n].at * max) n++;
+  return n;
+}
+
+/**
+ * Her definition in a phase: `base` (her first phase, after difficulty) with the phase's name, rune, power and figure.
+ * Power scales from her first phase's attacks, so phases don't stack.
+ */
+export function phaseDef(base: EnemyDef, p: EnemyPhase): EnemyDef {
+  const k = p.power ?? 1;
+  const up = (n: number | undefined) => (n == null ? n : Math.max(1, Math.round(n * k)));
+  const sprite = p.sprite
+    ? { ...p.sprite, base: p.sprite.base ?? base.sprite?.base, armor: base.sprite?.armor }
+    : base.sprite;
+  return {
+    ...base,
+    name: p.name ?? base.name,
+    title: p.title ?? (p.name ? undefined : base.title),
+    element: p.element ?? base.element,
+    atk: up(base.atk)!,
+    rageAtk: up(base.rageAtk),
+    special: { ...base.special, dmg: up(base.special.dmg) },
+    sprite,
+  };
 }
 
 export interface EnemySprite {

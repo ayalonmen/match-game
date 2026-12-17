@@ -2668,3 +2668,31 @@ div.er-ce-flash:not(.er-ce-sprite) {
     animation: none;
   }
 }
+/* a phase's clip on the whole screen, straight (2026-12-17) */
+.er-comic-full .er-comic-panel {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  filter: none;
+}
+.er-comic-full .er-comic-panel::before,
+.er-comic-full .er-comic-ink,
+.er-comic-full .er-comic-art {
+  clip-path: none;
+  inset: 0;
+}
+.er-comic-full .er-comic-burst,
+.er-comic-full .er-comic-dots {
+  display: none;
+}
+.er-comic-full .er-comic-video {
+  object-fit: contain;
+}
+.er-comic-full .er-comic-cap {
+  left: 14px;
+  top: calc(14px + env(safe-area-inset-top));
+}
+.er-comic-full .er-comic-sfx {
+  right: 18px;
+  bottom: 70px;
+}

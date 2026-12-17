@@ -34,6 +34,9 @@ import {
   chargeAfterTurn,
   basicAttack,
   soak,
+  phaseDef,
+  phaseOrder,
+  phasesReached,
   affinity,
   attackOnHero,
   specialTargets,
@@ -47,6 +50,9 @@ import {
   type ClashRules,
   type EnemyDef,
   type EnemyMove,
+  type EnemyPhase,
+  type EnemySprite,
+  type SpriteMove,
   type Axis,
   type BattleTier,
   type CellType,
@@ -187,6 +193,8 @@ export interface ComicPanel {
   sfxAt?: number;
   /** Play the clip's own sound (default true; never when the fight is muted). */
   sound?: boolean;
+  /** Fill the screen, straight, in place of the slanted panel (an enemy's phase cut). */
+  full?: boolean;
 }
 export type FigureFraming = 'auto' | 'full' | 'close';
 type Die = 'd20' | 'd20a';
@@ -209,6 +217,10 @@ export interface Foe extends FoeRules {
   mana: number;
   hits: number;
   def?: EnemyDef;
+  /** Clash: her first self (after difficulty), her phases in order, and how many she has reached. */
+  base?: EnemyDef;
+  phases?: EnemyPhase[];
+  phase?: number;
   /** Clash: her armor pieces' health, in the order they break, over her own (taken first), and each piece's full. */
   armor: number[];
   armorMax: number[];
@@ -365,7 +377,7 @@ const num = (v: string | number) => Number(v);
 /** The comic panel's markup, made once at mount so the clip is loaded before she drops to half. */
 function mountComic(app: HTMLElement, c: ComicPanel) {
   const el = document.createElement('div');
-  el.className = 'er-comic';
+  el.className = c.full ? 'er-comic er-comic-full' : 'er-comic';
   el.hidden = true;
   el.innerHTML = `<div class="er-comic-dim"></div><div class="er-comic-burst"></div>
     <div class="er-comic-panel"><div class="er-comic-ink"><div class="er-comic-art">
@@ -571,6 +583,16 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     });
   const muted = !!o.muted;
   const comic = o.comicPanel ? mountComic(app, o.comicPanel) : null;
+  // each phase's clip, made at mount too so it is loaded when she gets there (keyed zone:phase)
+  const phaseCuts = new Map<string, { els: ReturnType<typeof mountComic>; cfg: ComicPanel }>();
+  if (CL)
+    CL.enemies.forEach((e, i) =>
+      phaseOrder(e.phases).forEach((p, n) => {
+        if (p.cut?.src) phaseCuts.set(`${ZONES[i]}:${n}`, { els: mountComic(app, p.cut), cfg: p.cut });
+      }),
+    );
+  /** Phase changes waiting for the next pause, in the order they were reached. */
+  const phaseDue: [Zone, number][] = [];
   let comicDue = false,
     comicShown = false,
     afterComic: (() => void) | null = null;
@@ -1058,8 +1080,12 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
    */
   function playMove(k: Zone, which: EnemyMove): number {
     const mv = S.foes[k].def?.sprite?.moves?.[which];
+    return mv ? playSheet(k, mv, which === 'falls') : 0;
+  }
+  /** A sheet played once in place of her idle (a move or a phase change); `hold` keeps its last frame. */
+  function playSheet(k: Zone, mv: SpriteMove, hold = false): number {
     const idle = pods[k].querySelector<HTMLElement>('.er-ce-sprite.er-ce-img');
-    if (!mv || !idle || reduce) return 0;
+    if (!idle || reduce) return 0;
     idle.parentElement?.querySelector('.er-ce-move')?.remove();
     const cols = Math.max(1, mv.cols ?? 1),
       rows = Math.max(1, mv.rows ?? 1),
@@ -1070,18 +1096,113 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     el.style.cssText = `--sp-img:url('${esc(mv.src)}');--sp-c:${cols};--sp-r:${rows};--sp-ar:${mv.aspect ?? (idle.style.getPropertyValue('--sp-ar') || 1)};--sp-t:${(ms / 1000).toFixed(3)}s`;
     idle.after(el);
     idle.style.visibility = 'hidden';
-    later(() => {
-      if (which === 'falls') {
-        // her last frame holds while she fades
-        el.style.animation = 'none';
-        el.style.backgroundPosition = `${cols > 1 ? 100 : 0}% ${rows > 1 ? 100 : 0}%`;
-        return;
-      }
-      if (!el.isConnected) return;
-      el.remove();
-      idle.style.visibility = '';
-    }, ms - 1000 / fps / 2);
+    later(
+      () => {
+        if (hold) {
+          // her last frame holds while she fades
+          el.style.animation = 'none';
+          el.style.backgroundPosition = `${cols > 1 ? 100 : 0}% ${rows > 1 ? 100 : 0}%`;
+          return;
+        }
+        if (!el.isConnected) return;
+        el.remove();
+        idle.style.visibility = '';
+      },
+      ms - 1000 / fps / 2,
+    );
     return ms;
+  }
+
+  /**
+   * Clash: one of her phase changes (2026-12-17, Ayalon). The fight is paused for banners: her clip plays first if
+   * she has one, then she flares, plays her change sheet once, and comes back as her new self: name, rune, figure and
+   * attacks; a banner names her.
+   */
+  async function changePhase(k: Zone, n: number) {
+    const f = S.foes[k];
+    const p = f.phases?.[n];
+    if (!p || !f.base) return;
+    const cut = phaseCuts.get(`${k}:${n}`);
+    if (cut) await playComic(cut.els, cut.cfg);
+    if (dead || !f.alive) return;
+    const pod = pods[k],
+      body = pod.querySelector<HTMLElement>('.er-ce-body'),
+      ring = pod.querySelector('.er-ce-ring'),
+      [x, y] = foeXY(k);
+    if (!reduce && body) {
+      tone(220, 0.5, 'sawtooth', 0.07, 0.5);
+      shake(1.2);
+      await tw(body, { filter: 'brightness(2.6) saturate(0.4)', scale: 1.06, duration: 0.35, ease: 'power2.in' });
+      if (ring)
+        gsap.fromTo(ring, { opacity: 1, scale: 0.6 }, { opacity: 0, scale: 1.5, duration: 0.9, ease: 'power2.out' });
+      for (let i = 0; i < 30; i++)
+        emit({
+          x: x + Math.random() * 60 - 30,
+          y: y + Math.random() * 70 - 20,
+          vx: (Math.random() - 0.5) * 3,
+          vy: -1 - Math.random() * 2.5,
+          drag: 0.97,
+          decay: 0.022,
+          size: 2 + Math.random() * 4,
+          col: FIRE[i % 4],
+        });
+      const ms = p.change ? playSheet(k, p.change) : 0;
+      gsap.to(body, { filter: 'none', scale: 1, duration: 0.45, ease: 'power2.out' });
+      if (ms) await wait(ms);
+    }
+    const def = phaseDef(f.base, p);
+    const old = f.def!;
+    f.def = def;
+    f.name = def.name;
+    f.dmg = def.atk;
+    if (def.sprite && def.sprite !== old.sprite) setFigure(k, def.sprite, def.name);
+    if (def.element !== old.element) {
+      pod.classList.replace(`er-el-${old.element}`, `er-el-${def.element}`);
+      const icon = pod.querySelector<HTMLElement>('.er-ce-el');
+      if (icon) {
+        icon.title = `${FACTION_NAME[FACTION[def.element]]}: ${RUNE_PLURAL[beatenBy(def.element)]} hit hard`;
+        icon.innerHTML = `<img src="${IMG[def.element]}" alt="${def.element}">`;
+      }
+    }
+    const nm = pod.querySelector('.er-ce-name');
+    if (nm) nm.textContent = def.name;
+    pod.setAttribute('aria-label', `${def.name}: aim powers here`);
+    pod.querySelector('.er-ce-move')?.remove();
+    pod.querySelector<HTMLElement>('.er-ce-sprite.er-ce-img')?.style.setProperty('visibility', '');
+    if (!reduce && body) gsap.fromTo(body, { scale: 1.12 }, { scale: 1, duration: 0.5, ease: 'back.out(2)' });
+    render();
+    banner(esc(def.name), esc(p.banner ?? (def.title ? def.title : 'She changes')));
+    await wait(1400);
+  }
+  /** Clash: her figure becomes `sp` (a phase's): the idle sheet and its flash, keeping her armor pieces on top. */
+  function setFigure(k: Zone, sp: EnemySprite, name: string) {
+    const cols = sp.cols ?? 1,
+      rows = sp.rows ?? 1;
+    const vars = (el: HTMLElement) => {
+      el.style.setProperty('--sp-img', `url('${sp.src.replace(/'/g, '%27')}')`);
+      el.style.setProperty('--sp-c', String(cols));
+      el.style.setProperty('--sp-r', String(rows));
+      if (sp.aspect) el.style.setProperty('--sp-ar', String(sp.aspect));
+      el.style.setProperty('--sp-t', `${((cols * rows) / (sp.fps ?? 12)).toFixed(3)}s`);
+      el.classList.toggle('er-ce-still', cols * rows === 1);
+    };
+    const body = pods[k].querySelector<HTMLElement>('.er-ce-body');
+    let els = [...pods[k].querySelectorAll<HTMLElement>('.er-ce-sprite.er-ce-img, .er-ce-sprite.er-ce-flash')];
+    if (!els.length && body) {
+      // she was a still cutout or a painting: she becomes a sheet
+      body.innerHTML = `<div class="er-ce-sprite er-ce-img" role="img" aria-label="${esc(name)}"></div><div class="er-ce-sprite er-ce-flash"></div>`;
+      pods[k].classList.add('er-ce-sp');
+      els = [...body.querySelectorAll<HTMLElement>('.er-ce-sprite')];
+    }
+    els.forEach(vars);
+    if (sp.aspect) return;
+    const img = new Image();
+    img.onload = () => {
+      if (!img.naturalHeight) return;
+      const ar = img.naturalWidth / cols / (img.naturalHeight / rows);
+      els.forEach((el) => el.style.setProperty('--sp-ar', String(ar)));
+    };
+    img.src = sp.src;
   }
 
   /** Clash: an enemy takes a hit; its figure recoils and flashes, and it falls at 0. */
@@ -1125,6 +1246,12 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     thud(cls === 'crit' || tag === 'strong' ? 0.4 : 0.18);
     const D = f.def!;
     if (k === 'vexa' && f.hp > 0 && f.hp <= f.max / 2) cueComic('half');
+    // her phases: each mark her health drops to queues her change for the next pause
+    if (f.phases?.length && f.hp > 0) {
+      const reached = phasesReached(f.phases, f.phase ?? 0, f.hp, f.max);
+      for (let n = f.phase ?? 0; n < reached; n++) phaseDue.push([k, n]);
+      f.phase = reached;
+    }
     if (f.hp <= 0) felled(k);
     else if (D.rageAtk != null && !f.enraged && f.hp <= f.max / 2) {
       f.enraged = true;
@@ -1270,15 +1397,16 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     tone(880, 0.4, 'sawtooth', 0.08, 0.3);
   }
   /* ---------- the comic panel cut-in ---------- */
-  async function playComic() {
-    if (!comic) return;
-    const { el, panel, video, cap, sfx, skip, dim, burst } = comic;
-    const cfg = o.comicPanel!;
+  async function playComic(c = comic, cfg = o.comicPanel!) {
+    if (!c) return;
+    const { el, panel, video, cap, sfx, skip, dim, burst } = c;
+    // the whole screen, straight (a phase's clip), or the slanted comic panel
+    const tilt = cfg.full ? 0 : 1;
     el.hidden = false;
     video.currentTime = 0;
     video.muted = muted || cfg.sound === false;
     gsap.set([dim, burst], { opacity: 0 });
-    gsap.set(panel, { opacity: 0, scale: 0.25, rotation: -16, x: 0, y: 0 });
+    gsap.set(panel, { opacity: 0, scale: cfg.full ? 0.9 : 0.25, rotation: -16 * tilt, x: 0, y: 0 });
     gsap.set(cap, { opacity: 0, x: -24 });
     gsap.set(sfx, { opacity: 0, scale: 2.6, rotation: -8 });
     gsap.set(skip, { opacity: 0 });
@@ -1286,7 +1414,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     gsap.to(burst, { opacity: 0.55, duration: 0.4 });
     thud(0.35);
     shake(1.4);
-    await tw(panel, { opacity: 1, scale: 1, rotation: -3, duration: 0.42, ease: 'back.out(1.6)' });
+    await tw(panel, { opacity: 1, scale: 1, rotation: -3 * tilt, duration: 0.42, ease: 'back.out(1.6)' });
     gsap.to(cap, { opacity: 1, x: 0, duration: 0.3, ease: 'power2.out' });
     let done!: () => void;
     const finished = new Promise<void>((r) => (done = r));
@@ -1305,7 +1433,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const onTime = () => {
       if (popped || video.currentTime < (cfg.sfxAt ?? 1.2)) return;
       popped = true;
-      gsap.to(sfx, { opacity: 1, scale: 1, rotation: -8, duration: 0.28, ease: 'back.out(3)' });
+      gsap.to(sfx, { opacity: 1, scale: 1, rotation: -8 * tilt, duration: 0.28, ease: 'back.out(3)' });
       gsap.fromTo(panel, { x: 6 }, { x: 0, duration: 0.4, ease: 'elastic.out(1,.3)' });
       thud(0.3);
     };
@@ -1325,7 +1453,12 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (dead) return;
     gsap.to([skip, cap, sfx], { opacity: 0, duration: 0.15 });
     gsap.to(burst, { opacity: 0, duration: 0.35 });
-    await tw(panel, { x: 70, y: 260, rotation: 14, opacity: 0, duration: 0.45, ease: 'power2.in' });
+    await tw(
+      panel,
+      cfg.full
+        ? { opacity: 0, scale: 1.04, duration: 0.35, ease: 'power2.in' }
+        : { x: 70, y: 260, rotation: 14, opacity: 0, duration: 0.45, ease: 'power2.in' },
+    );
     await tw(dim, { opacity: 0, duration: 0.2 });
     el.hidden = true;
   }
@@ -1340,6 +1473,11 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       const [a, b] = S.queue.shift()!;
       banner(a, b);
       await wait(1100);
+    }
+    // then her phase changes, one after the other (a blow past two marks plays both)
+    while (phaseDue.length && !S.over && !dead) {
+      const [k, n] = phaseDue.shift()!;
+      if (S.foes[k].alive) await changePhase(k, n);
     }
   }
   function banner(a: string, b = '') {
@@ -2451,7 +2589,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     render();
     checkEnd();
     // a panel due from the last blows (the boss stepping in) plays now rather than at the next move
-    if (comicDue && !S.over) await flushBanners();
+    if ((comicDue || phaseDue.length) && !S.over) await flushBanners();
     S.busy = false;
   }
   // the d20: flick it at a target (or tap to throw at the foe above it); d20 + party bonus against a DC
@@ -4001,7 +4139,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     S.queue.length = 0; // no "falls" banners for a skip
     nextWave();
     // the boss's comic panel (and her banner) play at once
-    if (comicDue) {
+    if (comicDue || phaseDue.length) {
       S.busy = true;
       void flushBanners().then(() => (S.busy = false));
     }
@@ -4297,11 +4435,20 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       rageDmg: e.rageAtk ?? e.atk,
       rageCurse: 0,
     });
-    return { ...f, def: e, armor: [...(e.armor ?? [])], armorMax: [...(e.armor ?? [])] };
+    return {
+      ...f,
+      def: e,
+      base: e,
+      phases: phaseOrder(e.phases),
+      phase: 0,
+      armor: [...(e.armor ?? [])],
+      armorMax: [...(e.armor ?? [])],
+    };
   }
   function start(first = false) {
     const F = N.foes;
     comicDue = comicShown = false;
+    phaseDue.length = 0;
     S = {
       hp: N.heroHp,
       maxHp: N.heroHp,
