@@ -145,9 +145,12 @@ describe('clash waves', () => {
 });
 
 describe('clash armor', () => {
-  it('takes hits first, then the rest goes to her health', () => {
-    expect(soak(50, 100, 30)).toEqual({ armor: 20, hp: 100 });
-    expect(soak(20, 100, 30)).toEqual({ armor: 0, hp: 90 });
-    expect(soak(0, 5, 30)).toEqual({ armor: 0, hp: 0 });
+  it('breaks her pieces one by one before her health', () => {
+    expect(soak([50, 40], 100, 30)).toEqual({ armor: [20, 40], hp: 100, broke: -1 });
+    // a blow that breaks a piece is spent on it
+    expect(soak([20, 40], 100, 30)).toEqual({ armor: [0, 40], hp: 100, broke: 0 });
+    expect(soak([0, 40], 100, 45)).toEqual({ armor: [0, 0], hp: 100, broke: 1 });
+    expect(soak([0, 0], 100, 30)).toEqual({ armor: [0, 0], hp: 70, broke: -1 });
+    expect(soak([], 5, 30)).toEqual({ armor: [], hp: 0, broke: -1 });
   });
 });

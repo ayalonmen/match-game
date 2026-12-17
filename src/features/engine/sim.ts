@@ -72,7 +72,7 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
     def: e,
     hp: e.hp,
     max: e.hp,
-    armor: e.armor ?? 0,
+    armor: [...(e.armor ?? [])],
     cd: e.every + (N.foeDelay ?? 0),
     mana: 0,
     hits: 0,
@@ -349,7 +349,7 @@ export function scaleEnemies(N: Rules, k: number): Rules {
       enemies: C.enemies.map((e) => ({
         ...e,
         hp: s(e.hp)!,
-        armor: s(e.armor),
+        armor: e.armor?.map((a) => s(a)!),
         atk: s(e.atk)!,
         rageAtk: s(e.rageAtk),
         special: { ...e.special, dmg: s(e.special.dmg) },

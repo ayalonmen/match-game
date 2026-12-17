@@ -159,6 +159,12 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   health shows it. Hadar's five pieces (`EnemySprite.armor`, 7-frame shatter strips) sit over her sprite; one breaks
   each time the bar passes a fifth (bracers, greaves, then the cuirass), with a burst of violet shards. Her enrage
   still keys on her health alone.
+- Armor pieces with their own health (2026-12-17, Hadar: "use these instead, each item has its own hp so they fall
+  one by one"): new sheets (pauldron, sword-arm vambrace, hip-arm vambrace, plated skirt, steel breastplate, in that
+  breaking order). `EnemyDef.armor` is now one health per piece, [26, 30, 30, 42, 54]; a hit lands on the outermost
+  piece left and a blow that breaks it is spent on it, so pieces fall one at a time. That made armor tougher, so the
+  total went from 272 to 182 to keep normal at 48.7% (4000 fights; easy 97.6%, hard 9.5%, brutal 1.0%). The violet bar
+  shows the current piece's health, with a pip for each piece left.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

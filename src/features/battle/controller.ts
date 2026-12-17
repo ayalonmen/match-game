@@ -185,10 +185,9 @@ export interface Foe extends FoeRules {
   mana: number;
   hits: number;
   def?: EnemyDef;
-  /** Clash: armor over her health (taken first), and how many of her armor pieces have shattered. */
-  armor: number;
-  armorMax: number;
-  broken: number;
+  /** Clash: her armor pieces' health, in the order they break, over her own (taken first), and each piece's full. */
+  armor: number[];
+  armorMax: number[];
 }
 export interface State {
   hp: number;
@@ -349,11 +348,13 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
       sp
         ? `<div class="er-ce-sprite ${cls}" style="--sp-img:url('${esc(sp.src)}');--sp-c:${sp.cols};--sp-r:${sp.rows};--sp-ar:${sp.aspect};--sp-t:${((sp.cols * sp.rows) / (sp.fps ?? 12)).toFixed(3)}s"${cls === 'er-ce-img' ? ` role="img" aria-label="${esc(e.name)}"` : ''}>${cls === 'er-ce-img' ? armor : ''}</div>`
         : '';
-    // her armor pieces over the sprite (their boxes are in percent of the sprite frame)
+    // her armor pieces over the sprite (their boxes are in percent of the sprite frame); the outer ones, which break
+    // first, on top
+    const n = sp?.armor?.length ?? 0;
     const armor = (sp?.armor ?? [])
       .map(
-        (a) =>
-          `<div class="er-ce-armor-pc" style="left:${a.box[0]}%;top:${a.box[1]}%;width:${a.box[2]}%;height:${a.box[3]}%;--n:${a.frames};background-image:url('${esc(a.src)}')"></div>`,
+        (a, i) =>
+          `<div class="er-ce-armor-pc" data-pc="${i}" style="z-index:${n - i};left:${a.box[0]}%;top:${a.box[1]}%;width:${a.box[2]}%;height:${a.box[3]}%;--n:${a.frames};background-image:url('${esc(a.src)}')"></div>`,
       )
       .join('');
     const body = sp
@@ -376,7 +377,7 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
           .join(
             '',
           )}"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span><span class="er-ce-cd" title="Turns until she attacks">${e.every}</span></div>
-        ${e.armor ? '<div class="er-ce-arm"><i></i><span class="er-num"></span></div>' : ''}<div class="er-bar er-ce-hp"><b></b><i></i><span class="er-num"></span></div>
+        ${e.armor?.length ? '<div class="er-ce-arm" title="Armor: the piece being hit, and the pieces left"><i></i><span class="er-num"></span><span class="er-ce-pips"></span></div>' : ''}<div class="er-bar er-ce-hp"><b></b><i></i><span class="er-num"></span></div>
         <div class="er-ce-mana"><i></i></div>
         <div class="er-ce-chips"><span class="er-ce-burn" hidden></span><span class="er-ce-rage" hidden>Enraged</span></div>
       </div>
@@ -957,13 +958,12 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const f = S.foes[k];
     if (!f.alive) return;
     amt = Math.max(1, Math.round(amt));
-    const had = f.armor > 0;
     const r = soak(f.armor, f.hp, amt);
     f.armor = r.armor;
     f.hp = r.hp;
     const [x, y] = foeXY(k);
     hitFlash(x, y, tag === 'strong');
-    if (had) shatterArmor(k, x, y);
+    if (r.broke >= 0) shatterArmor(k, r.broke, x, y);
     float(amt, tag === 'strong' ? 'strong' : tag === 'weak' ? 'weak' : cls, x, y - 10);
     if (tag === 'strong') float('Strong!', 'tag-strong', x, y - 40);
     else if (tag === 'weak') float('Weak', 'tag-weak', x, y - 34);
@@ -997,16 +997,16 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     render();
   }
   /**
-   * Clash: her armor pieces shatter one by one as the armor bar runs down (2026-12-16, Hadar: "as you hit it it
-   * shatters and then you hit her"): piece i goes when the armor falls under (1 - (i+1)/n) of its full.
+   * Clash: one of her armor pieces shatters when its own health runs out (2026-12-17, Hadar: "each item has its own
+   * hp so they fall one by one").
    */
-  function shatterArmor(k: Zone, x: number, y: number) {
+  function shatterArmor(k: Zone, n: number, x: number, y: number) {
     const f = S.foes[k],
-      pieces = [...pods[k].querySelectorAll<HTMLElement>('.er-ce-armor-pc')];
-    if (!pieces.length || !f.armorMax) return;
-    const due = f.armor <= 0 ? pieces.length : Math.floor((1 - f.armor / f.armorMax) * pieces.length);
-    while (f.broken < due) {
-      const pc = pieces[f.broken++];
+      pc = pods[k].querySelector<HTMLElement>(`.er-ce-armor-pc[data-pc="${n}"]`);
+    const left = f.armor.filter((a) => a > 0).length;
+    float(left ? 'Armor piece broken' : 'Armor broken', 'tag-strong', x, y - 64);
+    tone(1200 + (f.armor.length - left) * 120, 0.12, 'square', 0.05);
+    if (pc) {
       pc.classList.add('er-shatter');
       const b = pc.getBoundingClientRect(),
         a = app.getBoundingClientRect();
@@ -1025,9 +1025,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           size: 2 + Math.random() * 3,
           col: ['rgba(190,110,255,1)', 'rgba(230,220,255,1)', 'rgba(120,60,200,1)'][i % 3],
         });
-      tone(1200 + f.broken * 120, 0.12, 'square', 0.05);
     }
-    if (f.armor <= 0) float('Armor broken', 'tag-strong', x, y - 64);
   }
   /** Clash: an enemy falls: she darkens and dissolves into embers; her columns become open sky. */
   function felled(k: Zone) {
@@ -3741,9 +3739,12 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       setBar(p.querySelector('.er-ce-hp')!, f.hp / f.max, String(f.hp));
       const arm = p.querySelector<HTMLElement>('.er-ce-arm');
       if (arm) {
-        arm.querySelector('i')!.style.transform = `scaleX(${f.armorMax ? f.armor / f.armorMax : 0})`;
-        arm.querySelector('.er-num')!.textContent = f.armor ? String(f.armor) : '';
-        arm.classList.toggle('er-gone', !f.armor);
+        // the piece being hit: its own health, and a pip for each piece still on her
+        const i = f.armor.findIndex((a) => a > 0);
+        arm.querySelector('i')!.style.transform = `scaleX(${i < 0 ? 0 : f.armor[i] / f.armorMax[i]})`;
+        arm.querySelector('.er-num')!.textContent = i < 0 ? '' : String(f.armor[i]);
+        arm.querySelector('.er-ce-pips')!.textContent = '◆'.repeat(f.armor.filter((a) => a > 0).length);
+        arm.classList.toggle('er-gone', i < 0);
       }
       const mana = p.querySelector<HTMLElement>('.er-ce-mana')!;
       mana.querySelector('i')!.style.transform = `scaleX(${f.mana / 100})`;
@@ -3971,9 +3972,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   function freshFoe(f: FoeRules): Foe {
     return {
       ...f,
-      armor: 0,
-      armorMax: 0,
-      broken: 0,
+      armor: [],
+      armorMax: [],
       max: f.hp,
       cd: f.every + (N.foeDelay ?? 0),
       burn: 0,
@@ -3996,7 +3996,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       rageDmg: e.rageAtk ?? e.atk,
       rageCurse: 0,
     });
-    return { ...f, def: e, armor: e.armor ?? 0, armorMax: e.armor ?? 0, broken: 0 };
+    return { ...f, def: e, armor: [...(e.armor ?? [])], armorMax: [...(e.armor ?? [])] };
   }
   function start(first = false) {
     const F = N.foes;

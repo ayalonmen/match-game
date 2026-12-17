@@ -127,8 +127,10 @@ export interface EnemyDef {
   /**
    * Armor over her health (2026-12-16, Hadar: "add this armor for the boss, devide part of her hp for it, as you hit it
    * it shatters and then you hit her"): hits take it down first, then her health. Unset: none.
+   * Each piece has its own health, in the order they break (2026-12-17, Hadar: "each item has its own hp so they fall
+   * one by one"): a hit lands on the outermost piece left, and what breaks it is spent on it, not carried on.
    */
-  armor?: number;
+  armor?: number[];
   /** An animated cutout: a sheet of `cols` x `rows` frames (transparent), played left to right, top to bottom, in a
    * loop. `aspect` is one frame's width over its height. Wins over `figure`. */
   sprite?: EnemySprite;
@@ -144,7 +146,7 @@ export interface EnemySprite {
   /** The width of her platform over the frame's width (default 1): she is sized so it spans her columns. */
   base?: number;
   /**
-   * Her armor pieces, worn over the sprite, in the order they break as her armor goes down: each a strip of `frames`
+   * Her armor pieces, worn over the sprite, in the order they break (one for each of her `armor` healths): each a strip of `frames`
    * shatter frames (the first intact) and its box over the sprite frame, in percent [left, top, width, height].
    */
   armor?: { src: string; frames: number; box: [number, number, number, number] }[];
@@ -198,7 +200,8 @@ export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
     title: 'Velvet Duelist',
     element: 'blade',
     hp: 408,
-    armor: 272,
+    // pauldron, sword-arm vambrace, hip-arm vambrace, plated skirt, breastplate
+    armor: [26, 30, 30, 42, 54],
     atk: 15,
     every: 3,
     rageAtk: 20,
@@ -253,7 +256,7 @@ export function clashRulesFor(opts: ClashOptions = {}): Rules {
   const enemies = (opts.enemies ?? CLASH_ENEMIES).map((e) => ({
     ...e,
     hp: Math.round(e.hp * d.hp),
-    armor: e.armor == null ? undefined : Math.round(e.armor * d.hp),
+    armor: e.armor?.map((a) => Math.round(a * d.hp)),
     atk: dmg(e.atk)!,
     rageAtk: dmg(e.rageAtk),
     special: { ...e.special, dmg: dmg(e.special.dmg) },
@@ -307,11 +310,20 @@ export function chargeAfterTurn(charge: number, tiles: number, C: ClashRules): n
   return Math.min(100, charge + tiles * C.chargePerTile + C.chargeTrickle);
 }
 
-/** A hit on an enemy: armor takes it first, the rest goes to her health. */
-export function soak(armor: number, hp: number, dmg: number): { armor: number; hp: number } {
-  const a = Math.min(armor, dmg);
-  return { armor: armor - a, hp: Math.max(0, hp - (dmg - a)) };
+/**
+ * A hit on an enemy. While she has armor, the hit lands on her outermost piece left (the first above 0); a blow that
+ * breaks it is spent on it. With no armor left it goes to her health. `broke` is the index of the piece it broke, or -1.
+ */
+export function soak(armor: readonly number[], hp: number, dmg: number): { armor: number[]; hp: number; broke: number } {
+  const i = armor.findIndex((a) => a > 0);
+  if (i < 0) return { armor: [...armor], hp: Math.max(0, hp - dmg), broke: -1 };
+  const next = [...armor];
+  next[i] = Math.max(0, armor[i] - dmg);
+  return { armor: next, hp, broke: next[i] === 0 ? i : -1 };
 }
+
+/** Her armor left, all pieces together. */
+export const armorLeft = (armor: readonly number[]) => armor.reduce((a, b) => a + b, 0);
 
 /** The enemy's basic attack now: enraged under half health when it has a rage attack. */
 export function basicAttack(e: Pick<EnemyDef, 'atk' | 'rageAtk'>, hp: number, max: number): number {
