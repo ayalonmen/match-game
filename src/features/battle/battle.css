@@ -2682,3 +2682,78 @@ div.er-ce-flash:not(.er-ce-sprite) {
   right: 18px;
   bottom: 70px;
 }
+
+/* Clash test bench (testEnemy, 2026-12-17): her moves and phases on buttons */
+.er-test {
+  position: absolute;
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  top: 50%;
+  z-index: 6;
+  display: grid;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(242, 198, 109, 0.45);
+  background: rgba(12, 7, 5, 0.86);
+  color: var(--ink);
+  font:
+    600 11px/1.2 'Alegreya Sans',
+    sans-serif;
+}
+.er-test-h {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.er-test-h b {
+  color: #f2c66d;
+  letter-spacing: 0.12em;
+}
+.er-test-name {
+  font-weight: 700;
+}
+.er-test-hp {
+  margin-left: auto;
+  opacity: 0.7;
+}
+.er-test-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.er-test-row > span {
+  width: 46px;
+  opacity: 0.6;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.er-test button {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 198, 109, 0.4);
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.er-test button.er-on {
+  background: #f2c66d;
+  color: #1a0f08;
+  border-color: #f2c66d;
+}
+.er-test button.er-plain {
+  border-style: dashed;
+  opacity: 0.75;
+}
+.er-test.er-busy button {
+  opacity: 0.45;
+  pointer-events: none;
+}
+/* the board sits dim and still under the bench: only her buttons play */
+.er-testing .er-board-wrap {
+  opacity: 0.25;
+  pointer-events: none;
+}
