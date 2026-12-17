@@ -2514,7 +2514,7 @@ div.er-ce-flash:not(.er-ce-sprite) {
   display: none;
 }
 
-/* Clash preview: the longer armor breaks */
+/* Clash: the armor break's darkness around the piece */
 .er-sh-vig {
   position: absolute;
   inset: 0;
@@ -2523,68 +2523,8 @@ div.er-ce-flash:not(.er-ce-sprite) {
   opacity: 0;
   background: radial-gradient(circle at var(--x) var(--y), transparent 0, transparent 60px, rgba(0, 0, 0, 0.8) 220px);
 }
-.er-sh-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 11%;
-  z-index: 31;
-  background: #000;
-  pointer-events: none;
-}
-.er-sh-top {
-  top: 0;
-  transform-origin: 50% 0;
-}
-.er-sh-bot {
-  bottom: 0;
-  transform-origin: 50% 100%;
-}
-.er-sh-card {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 13%;
-  z-index: 32;
-  text-align: center;
-  pointer-events: none;
-  opacity: 0;
-}
-.er-sh-card b {
-  display: block;
-  font:
-    400 34px/1 'IM Fell English SC',
-    serif;
-  color: #ffe1a0;
-  letter-spacing: 0.06em;
-  text-shadow:
-    0 0 14px rgba(190, 110, 255, 0.9),
-    0 2px 4px #000;
-}
-.er-sh-card span {
-  display: block;
-  margin-top: 4px;
-  font:
-    800 13px/1 'Alegreya Sans',
-    sans-serif;
-  letter-spacing: 0.4em;
-  text-transform: uppercase;
-  color: #e7c9ff;
-  text-shadow: 0 1px 3px #000;
-}
-.er-sh-clone {
-  z-index: 33;
-  pointer-events: none;
-}
-.er-sh-flash {
-  position: absolute;
-  inset: 0;
-  z-index: 34;
-  background: #fff;
-  opacity: 0;
-  pointer-events: none;
-}
-/* the hit numbers hang, frozen, while it plays: out of the way */
-.er-sh-on .er-float {
+/* the hit numbers and rune beams hang, frozen, while it plays: out of the way */
+.er-sh-on .er-float,
+.er-sh-on .er-beam {
   visibility: hidden;
 }

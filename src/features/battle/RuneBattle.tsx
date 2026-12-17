@@ -65,8 +65,6 @@ export interface RuneBattleProps {
   /** Clash: a small "Skip to boss" button during the first wave (2026-12-17, Hadar: "add a small skip button to get to
    * boss fight"). */
   skipToBoss?: boolean;
-  /** Clash preview: a longer armor-break sequence. */
-  shatterStyle?: 'focus' | 'cinema' | 'torn';
   /** No sound (follow the host's own sound setting). */
   muted?: boolean;
   /**
@@ -148,7 +146,6 @@ export function RuneBattle(props: RuneBattleProps) {
     mustWin = false,
     devTools = false,
     skipToBoss = false,
-    shatterStyle,
     muted = false,
   } = props;
   const hasContinue = !!props.onContinue;
@@ -182,7 +179,6 @@ export function RuneBattle(props: RuneBattleProps) {
     mustWin,
     devTools,
     skipToBoss,
-    shatterStyle,
     muted,
     hasContinue,
     ownArt: props.enemyImage !== undefined,
@@ -218,7 +214,6 @@ export function RuneBattle(props: RuneBattleProps) {
       introSub: s.introSub ?? `Fight ${s.enemyName}`,
       devTools: !!s.devTools,
       skipToBoss: !!s.skipToBoss,
-      shatterStyle: s.shatterStyle,
       muted: !!s.muted,
       d10Damage: s.d10Damage,
       d20Fates: s.d20Fates,

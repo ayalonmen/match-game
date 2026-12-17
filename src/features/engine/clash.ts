@@ -153,9 +153,8 @@ export interface EnemySprite {
     src: string;
     frames: number;
     box: [number, number, number, number];
-    /** Its name, shown as it breaks. */
-    name?: string;
-    /** Where the intact piece sits in its box, in percent [x, y] (default the middle): the camera aims there. */
+    /** Its name. */
+    name?: string; /** Where the intact piece sits in its box, in percent [x, y] (default the middle): the camera aims there. */
     at?: [number, number];
   }[];
 }

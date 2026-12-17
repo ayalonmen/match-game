@@ -176,6 +176,12 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
 - Skip to boss (2026-12-17, Hadar: "add a small skip button to get to boss fight"): `skipToBoss` (off by default; the
   demo turns it on) puts a small "Skip to boss" pill top left during the first wave. It fells both side enemies and
   brings the boss in, as if the wave had been won; it does nothing while a move is playing out.
+- Armor break, freeze and focus (2026-12-17, Hadar picked it from three GIF previews: "I like the zoom and animation,
+  no need for text or glowing light"): it replaces the quick slow-down. When a piece breaks, the fight's GSAP clock
+  stops (the timeline runs on the wall clock, `playReal`), her figure zooms 1.8x on the piece while the rest darkens,
+  the piece trembles, its shatter strip plays over 1.6s, then the camera lets go and the clock resumes (about 2.7s).
+  No name card, no glow: the breaking blow skips her hit flash, and frozen numbers and beams are hidden meanwhile.
+  Two pieces broken by one strike play one after the other. Reduced motion: the piece just goes.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

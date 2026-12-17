@@ -60,7 +60,6 @@ export function App() {
         tutorial={!q.has('notut')}
         devTools={q.has('dev')}
         skipToBoss
-        shatterStyle={(q.get('shatter') ?? undefined) as 'focus' | 'cinema' | 'torn' | undefined}
         members={q.has('party') ? (q.get('party')!.split(',').filter(Boolean) as HeroId[]) : undefined}
         onEnd={(r) => console.info('[ember-runes] fight over', r)}
         handleRef={(h) => ((window as unknown as { __er: unknown }).__er = h?.debug)}

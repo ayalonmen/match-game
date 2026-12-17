@@ -133,8 +133,6 @@ export interface ControllerOptions {
   devTools: boolean;
   /** Clash: a small "Skip to boss" button during the first wave. */
   skipToBoss?: boolean;
-  /** Clash preview: a longer armor-break sequence (unset: the quick slow-down and zoom). */
-  shatterStyle?: 'focus' | 'cinema' | 'torn';
   allowRetry: boolean;
   mustWin: boolean;
   /** When set, the end card offers Continue. */
@@ -532,27 +530,6 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       });
       calls.add(t);
     });
-  /**
-   * A moment of slow motion (2026-12-17, Hadar: "each time the player break a piece make bit of slow down and maybe
-   * zoom on the shatter"): GSAP's clock drops to 30% for about 0.6s of real time, then eases back over 0.35s.
-   */
-  let slowId = 0;
-  function slowMo() {
-    if (reduce) return;
-    const id = ++slowId;
-    gsap.globalTimeline.timeScale(prevScale * 0.3);
-    later(() => {
-      if (id !== slowId) return;
-      const t0 = performance.now();
-      const step = () => {
-        if (id !== slowId || dead) return;
-        const u = Math.min(1, (performance.now() - t0) / 350);
-        gsap.globalTimeline.timeScale(prevScale * (0.3 + 0.7 * u * u));
-        if (u < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-    }, 600);
-  }
   const tw = (t: gsap.TweenTarget, v: gsap.TweenVars) =>
     new Promise<void>((r) => {
       gsap.to(t, {
@@ -997,8 +974,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     f.armor = r.armor;
     f.hp = r.hp;
     const [x, y] = foeXY(k);
-    hitFlash(x, y, tag === 'strong');
-    if (r.broke >= 0) shatterArmor(k, r.broke, x, y);
+    // no glow on the blow that breaks a piece: the break has the stage
+    if (r.broke >= 0) shatterArmor(k, r.broke);
+    else hitFlash(x, y, tag === 'strong');
     float(amt, tag === 'strong' ? 'strong' : tag === 'weak' ? 'weak' : cls, x, y - 10);
     if (tag === 'strong') float('Strong!', 'tag-strong', x, y - 40);
     else if (tag === 'weak') float('Weak', 'tag-weak', x, y - 34);
@@ -1033,19 +1011,22 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   /**
    * Clash: one of her armor pieces shatters when its own health runs out (2026-12-17, Hadar: "each item has its own
-   * hp so they fall one by one").
+   * hp so they fall one by one"). Hadar picked the freeze-and-focus break from three previews ("I like the zoom and
+   * animation, no need for text or glowing light"): the fight freezes, the camera pushes in on the piece while the
+   * rest goes dark, it trembles, plays its shatter strip slowly, and the camera lets go (about 2.7s).
    */
-  function shatterArmor(k: Zone, n: number, x: number, y: number) {
+  function shatterArmor(k: Zone, n: number) {
     const f = S.foes[k];
     const left = f.armor.filter((a) => a > 0).length;
     tone(1200 + (f.armor.length - left) * 120, 0.12, 'square', 0.05);
-    const style = o.shatterStyle;
-    if (!style || reduce) return shatterQuick(k, n, x, y);
-    // one sequence at a time: a second piece broken by the same strike waits for the first
-    fxChain = fxChain.then(() => (dead ? undefined : shatterCinematic(style, k, n, left)));
+    const pc = pods[k].querySelector<HTMLElement>(`.er-ce-armor-pc[data-pc="${n}"]`);
+    if (!pc) return;
+    if (reduce) return void pc.classList.add('er-shatter');
+    // one at a time: a second piece broken by the same strike waits for the first
+    fxChain = fxChain.then(() => (dead ? undefined : shatterFocus(k, n, pc)));
   }
   let fxChain: Promise<void> = Promise.resolve();
-  /** A timeline played on the wall clock, so it runs while the fight's own clock is slowed or stopped. */
+  /** A timeline played on the wall clock, so it runs while the fight's own clock is stopped. */
   function playReal(tl: gsap.core.Timeline) {
     return new Promise<void>((done) => {
       tl.pause(0);
@@ -1060,222 +1041,51 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       requestAnimationFrame(step);
     });
   }
-  /**
-   * Preview (2026-12-17, Hadar: "its still not clear enogh. we need to make the sequence much slower/longer. think of 3
-   * options"): three longer armor breaks, picked by `shatterStyle`.
-   *  - focus: the fight freezes, the camera pushes in on the piece, the rest goes dark, it trembles, then bursts in slow
-   *    motion (about 2.7s).
-   *  - cinema: the fight crawls, black bars close in, the camera pushes in and the piece's name comes up as it shatters
-   *    (about 3.3s).
-   *  - torn: the fight freezes, the piece tears off her, flies at the camera and explodes, with a flash and a shake
-   *    (about 3.2s).
-   */
-  async function shatterCinematic(style: 'focus' | 'cinema' | 'torn', k: Zone, n: number, left: number) {
-    const pc = pods[k].querySelector<HTMLElement>(`.er-ce-armor-pc[data-pc="${n}"]`),
-      fig = pods[k].querySelector<HTMLElement>('.er-ce-fig');
-    if (!pc || !fig) return;
-    const name = (S.foes[k].def?.sprite?.armor?.[n]?.name ?? 'Armor').toUpperCase();
+  async function shatterFocus(k: Zone, n: number, pc: HTMLElement) {
+    const fig = pods[k].querySelector<HTMLElement>('.er-ce-fig');
+    if (!fig) return void pc.classList.add('er-shatter');
     const b = pc.getBoundingClientRect(),
       g = fig.getBoundingClientRect(),
       a = app.getBoundingClientRect();
-    // the intact piece's middle (its box also holds the room its shards fly into)
+    // the intact piece's middle (its box also holds the room its shards fall into)
     const [atx, aty] = S.foes[k].def?.sprite?.armor?.[n]?.at ?? [50, 50];
     const vx = b.left + (b.width * atx) / 100,
       vy = b.top + (b.height * aty) / 100;
-    const cx = vx - a.left,
-      cy = vy - a.top;
     const origin = `${(((vx - g.left) / g.width) * 100).toFixed(1)}% ${(((vy - g.top) / g.height) * 100).toFixed(1)}%`;
-    const T = { ts: 1 };
-    const clock = () => void gsap.globalTimeline.timeScale(prevScale * Math.max(0.001, T.ts));
-    const add = (cls: string, html = '') => {
-      const el = document.createElement('div');
-      el.className = cls;
-      el.innerHTML = html;
-      app.appendChild(el);
-      return el;
-    };
-    const vig = add('er-sh-vig');
-    vig.style.setProperty('--x', cx + 'px');
-    vig.style.setProperty('--y', cy + 'px');
-    const shards = (px: number, py: number, count: number, speed: number) => {
-      ring(px, py, 'rgba(200,120,255,1)', 3, 8);
-      ring(px, py, 'rgba(255,255,255,1)', 5, 4);
-      for (let i = 0; i < count; i++) {
-        const an = Math.random() * 6.283,
-          v = (0.5 + Math.random()) * speed;
-        emit({
-          x: px,
-          y: py,
-          vx: Math.cos(an) * v,
-          vy: Math.sin(an) * v - 1.5,
-          grav: 0.12,
-          drag: 0.985,
-          decay: 0.012,
-          size: 2 + Math.random() * 4,
-          col: ['rgba(190,110,255,1)', 'rgba(230,220,255,1)', 'rgba(120,60,200,1)', 'rgba(255,215,140,1)'][i % 4],
-        });
-      }
-    };
     // her hit flash would hang, frozen, over the whole sequence
     const hitFx = pods[k].querySelectorAll('.er-ce-flash, .er-ce-hurt');
     gsap.killTweensOf(hitFx);
     gsap.set(hitFx, { opacity: 0 });
-    const card = add('er-sh-card', `<b>${esc(left ? name : 'ARMOR')}</b><span>${left ? 'shattered' : 'broken'}</span>`);
+    const vig = document.createElement('div');
+    vig.className = 'er-sh-vig';
+    vig.style.setProperty('--x', vx - a.left + 'px');
+    vig.style.setProperty('--y', vy - a.top + 'px');
+    app.appendChild(vig);
     app.classList.add('er-sh-on');
+    const T = { ts: 1 };
+    const clock = () => void gsap.globalTimeline.timeScale(prevScale * Math.max(0.001, T.ts));
     const tl = gsap.timeline({ onUpdate: clock });
-    tl.set(fig, { transformOrigin: origin });
-    const extra: HTMLElement[] = [vig, card];
-    if (style === 'focus') {
-      tl.to(T, { ts: 0, duration: 0.15 }, 0)
-        .to(fig, { scale: 1.8, duration: 0.5, ease: 'power3.out' }, 0)
-        .to(vig, { opacity: 1, duration: 0.4 }, 0)
-        .to(pc, { x: 1.5, duration: 0.04, repeat: 9, yoyo: true, ease: 'none' }, 0.45)
-        .call(
-          () => {
-            pc.style.animationDuration = '1.6s';
-            pc.classList.add('er-shatter');
-            pRate = 0.3;
-            shards(cx, cy, 36, 4);
-            thud(0.5);
-          },
-          [],
-          0.85,
-        )
-        .fromTo(
-          card,
-          { opacity: 0, scale: 1.4 },
-          { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(2)', immediateRender: false },
-          0.9,
-        )
-        .to(card, { opacity: 0, duration: 0.4 }, 2.1)
-        .to(fig, { scale: 1, duration: 0.55, ease: 'power2.inOut' }, 2.1)
-        .to(vig, { opacity: 0, duration: 0.5 }, 2.1)
-        .to(T, { ts: 1, duration: 0.4 }, 2.3)
-        .call(() => void (pRate = 1), [], 2.7);
-    } else if (style === 'cinema') {
-      const top = add('er-sh-bar er-sh-top'),
-        bot = add('er-sh-bar er-sh-bot');
-      extra.push(top, bot);
-      tl.to(T, { ts: 0.12, duration: 0.2 }, 0)
-        .fromTo([top, bot], { scaleY: 0 }, { scaleY: 1, duration: 0.4, ease: 'power2.out' }, 0)
-        .to(fig, { scale: 1.5, duration: 0.7, ease: 'power2.out' }, 0)
-        .to(vig, { opacity: 0.7, duration: 0.5 }, 0.1)
-        .call(
-          () => {
-            pc.style.animationDuration = '2s';
-            pc.classList.add('er-shatter');
-            pRate = 0.25;
-            shards(cx, cy, 40, 4.5);
-            thud(0.5);
-          },
-          [],
-          0.6,
-        )
-        .fromTo(
-          card,
-          { opacity: 0, scale: 1.4 },
-          { opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(2)', immediateRender: false },
-          0.65,
-        )
-        .to(card, { opacity: 0, y: -10, duration: 0.4 }, 2.4)
-        .to(fig, { scale: 1, duration: 0.6, ease: 'power2.inOut' }, 2.5)
-        .to(vig, { opacity: 0, duration: 0.5 }, 2.5)
-        .to([top, bot], { scaleY: 0, duration: 0.4, ease: 'power2.in' }, 2.8)
-        .to(T, { ts: 1, duration: 0.4 }, 2.8)
-        .call(() => void (pRate = 1), [], 3.2);
-    } else {
-      // a stand-in for the piece, on top of everything, that tears off her and flies at the camera
-      const src = pc.style.backgroundImage,
-        clone = add('er-ce-armor-pc er-sh-clone');
-      clone.style.cssText = `left:${b.left - a.left}px;top:${b.top - a.top}px;width:${b.width}px;height:${b.height}px;--n:${pc.style.getPropertyValue('--n')};background-image:${src};transform-origin:${atx}% ${aty}%`;
-      const flash = add('er-sh-flash');
-      extra.push(clone, flash);
-      const dx = a.width / 2 - cx,
-        dy = a.height * 0.2 - cy;
-      tl.to(T, { ts: 0, duration: 0.15 }, 0)
-        .to(fig, { scale: 1.3, duration: 0.5, ease: 'power2.out' }, 0)
-        .to(vig, { opacity: 0.85, duration: 0.4 }, 0)
-        .call(() => ((pc.style.animationDuration = '0.01s'), pc.classList.add('er-shatter')), [], 0.05)
-        .to(clone, { rotation: 5, duration: 0.05, repeat: 7, yoyo: true, ease: 'none' }, 0.15)
-        .to(clone, { x: dx, y: dy, scale: 3.4, rotation: 14, duration: 0.8, ease: 'power2.out' }, 0.55)
-        .to(clone, { x: dx + 3, duration: 0.04, repeat: 7, yoyo: true, ease: 'none' }, 1.35)
-        .call(
-          () => {
-            clone.style.animationDuration = '1.2s';
-            clone.classList.add('er-shatter');
-            pRate = 0.4;
-            shards(cx + dx, cy + dy, 60, 7);
-            thud(0.7);
-          },
-          [],
-          1.7,
-        )
-        .to(flash, { opacity: 0.7, duration: 0.04 }, 1.7)
-        .to(flash, { opacity: 0, duration: 0.35 }, 1.74)
-        .fromTo(app, { x: -8 }, { x: 0, duration: 0.45, ease: 'elastic.out(1,.25)', immediateRender: false }, 1.7)
-        .fromTo(
-          card,
-          { opacity: 0, scale: 1.4 },
-          { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out(2)', immediateRender: false },
-          1.8,
-        )
-        .to(card, { opacity: 0, duration: 0.4 }, 2.6)
-        .to(fig, { scale: 1, duration: 0.5, ease: 'power2.inOut' }, 2.5)
-        .to(vig, { opacity: 0, duration: 0.5 }, 2.5)
-        .to(T, { ts: 1, duration: 0.4 }, 2.8)
-        .call(() => void (pRate = 1), [], 3.2);
-    }
+    tl.set(fig, { transformOrigin: origin })
+      .to(T, { ts: 0, duration: 0.15 }, 0)
+      .to(fig, { scale: 1.8, duration: 0.5, ease: 'power3.out' }, 0)
+      .to(vig, { opacity: 1, duration: 0.4 }, 0)
+      .to(pc, { x: 1.5, duration: 0.04, repeat: 9, yoyo: true, ease: 'none' }, 0.45)
+      .call(
+        () => {
+          pc.style.animationDuration = '1.6s';
+          pc.classList.add('er-shatter');
+          thud(0.5);
+        },
+        [],
+        0.85,
+      )
+      .to(fig, { scale: 1, duration: 0.55, ease: 'power2.inOut' }, 2.1)
+      .to(vig, { opacity: 0, duration: 0.5 }, 2.1)
+      .to(T, { ts: 1, duration: 0.4 }, 2.3);
     await playReal(tl);
-    extra.forEach((el) => el.remove());
+    vig.remove();
     app.classList.remove('er-sh-on');
-    gsap.set(app, { clearProps: 'transform' });
-    pRate = 1;
     clock();
-  }
-  function shatterQuick(k: Zone, n: number, x: number, y: number) {
-    const f = S.foes[k],
-      pc = pods[k].querySelector<HTMLElement>(`.er-ce-armor-pc[data-pc="${n}"]`);
-    const left = f.armor.filter((a) => a > 0).length;
-    float(left ? 'Armor piece broken' : 'Armor broken', 'tag-strong', x, y - 64);
-    if (!pc) return;
-    pc.classList.add('er-shatter');
-    const fig = pods[k].querySelector<HTMLElement>('.er-ce-fig');
-    // the camera leans in on the piece while time slows, then lets go; the shards fly once it is close
-    let zoomIn = 0;
-    if (fig && !reduce) {
-      pc.style.animationDuration = '1.5s';
-      const b = pc.getBoundingClientRect(),
-        g = fig.getBoundingClientRect();
-      const ox = ((b.left + b.width / 2 - g.left) / g.width) * 100,
-        oy = ((b.top + b.height / 2 - g.top) / g.height) * 100;
-      zoomIn = 0.12;
-      gsap
-        .timeline()
-        .set(fig, { transformOrigin: `${ox.toFixed(1)}% ${oy.toFixed(1)}%` })
-        .fromTo(fig, { scale: 1 }, { scale: 1.35, duration: zoomIn, ease: 'power2.out' })
-        .to(fig, { scale: 1, duration: 0.3, ease: 'power2.inOut' }, '+=0.14');
-      slowMo();
-    }
-    gsap.delayedCall(zoomIn, () => {
-      if (dead) return;
-      const b = pc.getBoundingClientRect(),
-        a = app.getBoundingClientRect();
-      const px = b.left + b.width / 2 - a.left,
-        py = b.top + b.height * 0.3 - a.top;
-      ring(px, py, 'rgba(200,120,255,1)', 2, 6);
-      for (let i = 0; i < 24; i++)
-        emit({
-          x: px,
-          y: py,
-          vx: Math.random() * 6 - 3,
-          vy: -Math.random() * 4,
-          grav: 0.25,
-          drag: 0.97,
-          decay: 0.025,
-          size: 2 + Math.random() * 3,
-          col: ['rgba(190,110,255,1)', 'rgba(230,220,255,1)', 'rgba(120,60,200,1)'][i % 3],
-        });
-    });
   }
   /** Clash: an enemy falls: she darkens and dissolves into embers; her columns become open sky. */
   function felled(k: Zone) {
@@ -2939,7 +2749,6 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   /* ---------- particles (canvas, additive glow) ---------- */
   const pc = $<HTMLCanvasElement>('.er-pfx'),
     px = pc.getContext('2d')!;
-  let pRate = 1;
   let parts: Particle[] = [],
     slashes: Slash[] = [],
     walls: Wall[] = [],
@@ -3119,14 +2928,12 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       px.drawImage(sprite('rgba(255,200,90,1)'), hx - z / 2, hy - z / 2, z, z);
     }
     for (const p of parts) {
-      // pRate slows the particles with the armor-break slow motion
-      const dr = 1 - (1 - p.drag) * pRate;
-      p.vx *= dr;
-      p.vy = p.vy * dr + p.grav * pRate;
-      p.x += p.vx * pRate;
-      p.y += p.vy * pRate;
-      p.life -= p.decay * pRate;
-      p.size += p.grow * pRate;
+      p.vx *= p.drag;
+      p.vy = p.vy * p.drag + p.grav;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= p.decay;
+      p.size += p.grow;
       if (p.life <= 0) continue;
       px.globalAlpha = Math.min(1, p.life * 1.4);
       if (p.ring) {
@@ -4446,7 +4253,6 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       gsap.killTweensOf([...orbs, ...arrows, ...slashes, ...walls]);
       calls.forEach((t) => t.kill());
       calls.clear();
-      slowId++;
       gsap.globalTimeline.timeScale(prevScale);
       dice?.dispose();
       void ac?.close();
