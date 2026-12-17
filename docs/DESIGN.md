@@ -210,6 +210,16 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
 - Balance: before the 30% change, a bot that plays the first match it finds and fires powers when full won 4 of 4
   fights on normal in 19 to 31 moves with 55-114 HP left (of 140).
 
+## Comic panel (2026-12-17)
+
+Ayalon: a clip in a comic-book panel in the middle of the fight. `comicPanel` ({ src, when, caption, sfx, sfxAt,
+sound }) plays it once per fight: `when` is `boss` (Clash's default: both first-wave enemies are down, the panel plays,
+and the boss steps in as it falls away), `half` (the boss first drops to half health; the classic fight's only
+moment besides) or `final` (the winning blow, before the victory card). The board dims under manga speed lines; the
+panel (paper edge, black ink line, halftone dots, slanted) slams in with the caption box in its corner; the sound word
+pops on the clip's own clock at `sfxAt` seconds; Skip shows after 1.5 s; the panel drops away and the banners follow.
+The fight waits for it (it plays at the next banner pause). The clip is made once at mount so it is loaded in time.
+
 ## The look (2026-11-25)
 
 Ayalon's Water Hag layout (`docs/reference/design/water-hag-layout.png`) with his antique gold art in

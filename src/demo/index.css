@@ -5,3 +5,16 @@ body,
   margin: 0;
   background: #120c0d;
 }
+.demo-half {
+  position: fixed;
+  left: 8px;
+  bottom: 8px;
+  z-index: 100;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px dashed rgba(242, 198, 109, 0.5);
+  background: rgba(18, 12, 13, 0.8);
+  color: #f2c66d;
+  font: 12px sans-serif;
+  opacity: 0.8;
+}

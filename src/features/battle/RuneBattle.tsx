@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { clashRulesFor, rulesFor, type Difficulty, type EnemyDef, type FateId, type Rules } from '../engine';
-import { mountBattle, type BattleHandle, type BattleResult, type FigureFraming } from './controller';
+import { mountBattle, type BattleHandle, type BattleResult, type ComicPanel, type FigureFraming } from './controller';
 import { partyFor, type HeroId, type PartyOverrides } from './heroes';
 import { CLASH_BACKGROUND, CLASH_LINEUP } from './clash-lineup';
 import vexaImg from './assets/vexa.webp';
@@ -62,6 +62,8 @@ export interface RuneBattleProps {
   d20Fates?: FateId[];
   /** The chance a new rune falls in charged with lightning, 0 to 1. Default 0.05; 0 turns them off. */
   lightningChance?: number;
+  /** A short clip in a slanted comic panel that plays over the board once, at its `when` (Clash: the boss stepping in by default). */
+  comicPanel?: ComicPanel;
   /** The test buttons (charge the party, restart). */
   devTools?: boolean;
   /** Clash: a small "Skip to boss" button during the first wave (2026-12-17, Hadar: "add a small skip button to get to
@@ -140,6 +142,7 @@ export function RuneBattle(props: RuneBattleProps) {
     d10Damage,
     d20Fates,
     lightningChance,
+    comicPanel,
   } = props;
   const {
     introTitle = 'Ember Runes',
@@ -175,6 +178,7 @@ export function RuneBattle(props: RuneBattleProps) {
     d10Damage,
     d20Fates,
     lightningChance,
+    comicPanel,
     introTitle,
     introSub,
     allowRetry,
@@ -222,6 +226,7 @@ export function RuneBattle(props: RuneBattleProps) {
       d10Damage: s.d10Damage,
       d20Fates: s.d20Fates,
       lightningChance: s.lightningChance,
+      comicPanel: s.comicPanel,
       allowRetry: !!s.allowRetry,
       mustWin: !!s.mustWin,
       hasContinue: s.hasContinue,

@@ -1,4 +1,13 @@
-import { CLASH_LINEUP, CLASH_BACKGROUND, RuneBattle, type Difficulty, type FigureFraming, type HeroId } from '../index';
+import {
+  CLASH_LINEUP,
+  CLASH_BACKGROUND,
+  RuneBattle,
+  type ComicMoment,
+  type ComicPanel,
+  type Difficulty,
+  type FigureFraming,
+  type HeroId,
+} from '../index';
 import eddaImg from './assets/edda.webp';
 import eddaHurtImg from './assets/edda-angry.webp';
 import ghoulImg from './assets/drowned-ghoul.webp';
@@ -11,57 +20,91 @@ const difficulty = (q.get('difficulty') ?? 'normal') as Difficulty;
 const seed = q.has('seed') ? Number(q.get('seed')) : undefined;
 const figure = !q.has('painting');
 const edda = q.has('edda');
-const clash = q.has('clash');
+// ?comic plays a clip in a comic panel: ?comic=boss|half|final picks the moment (Clash; the classic fight has only
+// half), ?clip=<url> another clip. A build with VITE_COMIC=1 opens on Clash with it, for the test page. The clip is not
+// in git: put one at public/comic.mp4.
+const comic = q.has('comic') || import.meta.env.VITE_COMIC === '1';
+const clash = q.has('clash') || comic;
+const comicPanel: ComicPanel | undefined = comic
+  ? {
+      src: q.get('clip') || 'comic.mp4',
+      when: (q.get('comic') || 'boss') as ComicMoment,
+      caption: 'Steel meets steel in the old square...',
+      sfx: 'CLANG!',
+      sfxAt: 2.4,
+    }
+  : undefined;
+
+// On the comic test page: once the boss is in, drop her to just over half (or nearly out), so the next match plays it.
+function bossTo(f: number) {
+  type Boss = { hp: number; max: number; armor?: number[] };
+  const er = (window as unknown as { __er?: { state: { wave?: number; foes: { vexa: Boss } } } }).__er;
+  const v = er?.state.foes.vexa;
+  if (!v || er.state.wave !== 2) return;
+  v.hp = Math.min(v.hp, Math.ceil(v.max * f) + 3);
+  // nearly down: her armor goes too, so the next blow lands on her
+  if (f === 0 && v.armor) v.armor = v.armor.map(() => 0);
+}
 const clashEnemies = CLASH_LINEUP;
 
 export function App() {
   if (clash)
     return (
+      <>
+        {comicPanel?.when === 'half' || comicPanel?.when === 'final' ? (
+          <button type="button" className="demo-half" onClick={() => bossTo(comicPanel.when === 'half' ? 0.5 : 0)}>
+            {comicPanel.when === 'half' ? 'Boss to half health' : 'Boss nearly down'}
+          </button>
+        ) : null}
+        <RuneBattle
+          mode="clash"
+          enemies={clashEnemies}
+          background={CLASH_BACKGROUND}
+          difficulty={difficulty}
+          seed={seed}
+          introSub="Two waves"
+          tutorial={!q.has('notut')}
+          devTools={q.has('dev')}
+          skipToBoss
+          comicPanel={comicPanel}
+          members={q.has('party') ? (q.get('party')!.split(',').filter(Boolean) as HeroId[]) : undefined}
+          onEnd={(r) => console.info('[ember-runes] fight over', r)}
+          handleRef={(h) => ((window as unknown as { __er: unknown }).__er = h?.debug)}
+        />
+      </>
+    );
+  return (
+    <>
       <RuneBattle
-        mode="clash"
-        enemies={clashEnemies}
-        background={CLASH_BACKGROUND}
+        wards={q.has('wards')}
         difficulty={difficulty}
         seed={seed}
-        introSub="Two waves"
-        tutorial={!q.has('notut')}
+        {...(figure
+          ? {
+              ...(edda
+                ? {
+                    enemyName: 'Edda',
+                    enemyTitle: 'Huntress of the Pines',
+                    enemyFigure: eddaImg,
+                    enemyFigureHurt: eddaHurtImg,
+                  }
+                : {
+                    enemyName: 'The Drowned',
+                    enemyTitle: 'Ghoul of the Black Fen',
+                    enemyFigure: ghoulImg,
+                    enemyImage: ghoulArt,
+                  }),
+              figureFraming: (q.get('framing') ?? 'close') as FigureFraming,
+            }
+          : {})}
+        introSub={q.has('wards') ? 'Combat demo' : 'Solo fight'}
+        tutorial={!q.has('card')}
+        introCard={q.has('card')}
         devTools={q.has('dev')}
-        skipToBoss
         members={q.has('party') ? (q.get('party')!.split(',').filter(Boolean) as HeroId[]) : undefined}
         onEnd={(r) => console.info('[ember-runes] fight over', r)}
         handleRef={(h) => ((window as unknown as { __er: unknown }).__er = h?.debug)}
       />
-    );
-  return (
-    <RuneBattle
-      wards={q.has('wards')}
-      difficulty={difficulty}
-      seed={seed}
-      {...(figure
-        ? {
-            ...(edda
-              ? {
-                  enemyName: 'Edda',
-                  enemyTitle: 'Huntress of the Pines',
-                  enemyFigure: eddaImg,
-                  enemyFigureHurt: eddaHurtImg,
-                }
-              : {
-                  enemyName: 'The Drowned',
-                  enemyTitle: 'Ghoul of the Black Fen',
-                  enemyFigure: ghoulImg,
-                  enemyImage: ghoulArt,
-                }),
-            figureFraming: (q.get('framing') ?? 'close') as FigureFraming,
-          }
-        : {})}
-      introSub={q.has('wards') ? 'Combat demo' : 'Solo fight'}
-      tutorial={!q.has('card')}
-      introCard={q.has('card')}
-      devTools={q.has('dev')}
-      members={q.has('party') ? (q.get('party')!.split(',').filter(Boolean) as HeroId[]) : undefined}
-      onEnd={(r) => console.info('[ember-runes] fight over', r)}
-      handleRef={(h) => ((window as unknown as { __er: unknown }).__er = h?.debug)}
-    />
+    </>
   );
 }
