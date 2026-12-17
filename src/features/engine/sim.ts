@@ -98,10 +98,7 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
     f.hp = r.hp;
     // her phases: she changes as her health drops past each mark
     const reached = phasesReached(f.phases, f.phase, f.hp, f.max);
-    if (reached > f.phase) {
-      f.phase = reached;
-      f.def = phaseDef(f.base, f.phases[reached - 1]);
-    }
+    for (; f.phase < reached; f.phase++) f.def = phaseDef(f.base, f.phases[f.phase], f.def);
     if (f.hp === 0) {
       f.alive = false;
       f.burn = 0;

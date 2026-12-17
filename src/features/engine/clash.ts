@@ -187,23 +187,24 @@ export function phasesReached(phases: readonly EnemyPhase[], from: number, hp: n
 }
 
 /**
- * Her definition in a phase: `base` (her first phase, after difficulty) with the phase's name, rune, power and figure.
- * Power scales from her first phase's attacks, so phases don't stack.
+ * Her definition in a phase: `prev` (who she was until now; her first self by default) with the phase's name, rune
+ * and figure; what the phase leaves out stays as in `prev`. Power scales from `base` (her first self, after
+ * difficulty), so phases don't stack.
  */
-export function phaseDef(base: EnemyDef, p: EnemyPhase): EnemyDef {
+export function phaseDef(base: EnemyDef, p: EnemyPhase, prev: EnemyDef = base): EnemyDef {
   const k = p.power ?? 1;
   const up = (n: number | undefined) => (n == null ? n : Math.max(1, Math.round(n * k)));
   const sprite = p.sprite
-    ? { ...p.sprite, base: p.sprite.base ?? base.sprite?.base, armor: base.sprite?.armor }
-    : base.sprite;
+    ? { ...p.sprite, base: p.sprite.base ?? prev.sprite?.base, armor: base.sprite?.armor }
+    : prev.sprite;
   return {
-    ...base,
-    name: p.name ?? base.name,
-    title: p.title ?? (p.name ? undefined : base.title),
-    element: p.element ?? base.element,
+    ...prev,
+    name: p.name ?? prev.name,
+    title: p.title ?? (p.name ? undefined : prev.title),
+    element: p.element ?? prev.element,
     atk: up(base.atk)!,
     rageAtk: up(base.rageAtk),
-    special: { ...base.special, dmg: up(base.special.dmg) },
+    special: { ...prev.special, dmg: up(base.special.dmg) },
     sprite,
   };
 }

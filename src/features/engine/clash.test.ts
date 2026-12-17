@@ -181,8 +181,9 @@ describe('enemy phases', () => {
     expect(fury.element).toBe('ember');
     expect(fury.atk).toBe(Math.round(base.atk * 1.25));
     expect(fury.special.dmg).toBe(Math.round(base.special.dmg! * 1.25));
-    const inferno = phaseDef(base, phases[1]);
-    expect(inferno.element).toBe(base.element); // left out: stays her first rune
+    const inferno = phaseDef(base, phases[1], fury);
+    expect(inferno.element).toBe('ember'); // left out: stays as in the phase before
+    expect(inferno.name).toBe('Inferno');
     expect(inferno.atk).toBe(Math.round(base.atk * 1.5));
     expect(inferno.hp).toBe(base.hp);
   });

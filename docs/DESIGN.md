@@ -102,7 +102,7 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   `banner`, `change`, `sprite`, `cut`). When a blow drops her to a mark (and she still stands) her change waits for the
   next pause (`phaseDue`, played in `flushBanners` after the banners already queued; a blow past two marks plays both):
   her `cut` clip first (the comic panel, or straight on the whole screen with `full`), then she flares, plays her
-  `change` sheet once and comes back as `phaseDef(base, phase)`: her new name on the card, her rune (faction), her
+  `change` sheet once and comes back as `phaseDef(base, phase, prev)` (what a phase leaves out stays as in the phase before): her new name on the card, her rune (faction), her
   attacks and special x`power` of her first phase's (not stacking), and her new `sprite` (idle and moves; her armor
   pieces and stand stay). A banner names her. The sim (`engine/sim.ts`) changes her the same way.
 - Two waves (2026-12-16, Hadar: "break the fight to two sections, one showing the left and right demons each on 3

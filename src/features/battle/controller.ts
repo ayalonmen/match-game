@@ -1150,8 +1150,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       gsap.to(body, { filter: 'none', scale: 1, duration: 0.45, ease: 'power2.out' });
       if (ms) await wait(ms);
     }
-    const def = phaseDef(f.base, p);
     const old = f.def!;
+    const def = phaseDef(f.base, p, old);
     f.def = def;
     f.name = def.name;
     f.dmg = def.atk;
