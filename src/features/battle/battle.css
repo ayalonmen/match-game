@@ -2103,6 +2103,13 @@ div.er-ce-flash:not(.er-ce-sprite) {
 .er-ce-sprite.er-ce-still {
   animation: none;
 }
+/* one of her moves (hit, attack, falls) in place of the idle loop: once through, same spot (controller playMove) */
+.er-ce-sprite.er-ce-move {
+  animation:
+    er-sp-x calc(var(--sp-t) / var(--sp-r)) steps(var(--sp-c)) var(--sp-r),
+    er-sp-y var(--sp-t) steps(var(--sp-r)) 1;
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+}
 .er-ce-sprite.er-ce-img {
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
 }

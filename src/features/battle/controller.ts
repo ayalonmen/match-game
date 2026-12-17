@@ -46,6 +46,7 @@ import {
   type Affinity,
   type ClashRules,
   type EnemyDef,
+  type EnemyMove,
   type Axis,
   type BattleTier,
   type CellType,
@@ -1049,6 +1050,40 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
     render();
   }
+  /**
+   * Clash: one of her moves (a sheet from the Studio's Sprite maker) plays once in place of her idle loop, the same
+   * size and on the same spot; then the idle loop comes back (a fall holds its last frame). Returns how long it plays
+   * in ms, or 0 when she has no such move (or the player asked for less motion): the caller does the old recoil,
+   * lunge or fade then.
+   */
+  function playMove(k: Zone, which: EnemyMove): number {
+    const mv = S.foes[k].def?.sprite?.moves?.[which];
+    const idle = pods[k].querySelector<HTMLElement>('.er-ce-sprite.er-ce-img');
+    if (!mv || !idle || reduce) return 0;
+    idle.parentElement?.querySelector('.er-ce-move')?.remove();
+    const cols = Math.max(1, mv.cols ?? 1),
+      rows = Math.max(1, mv.rows ?? 1),
+      fps = mv.fps ?? 12,
+      ms = ((cols * rows) / fps) * 1000;
+    const el = document.createElement('div');
+    el.className = 'er-ce-sprite er-ce-move';
+    el.style.cssText = `--sp-img:url('${esc(mv.src)}');--sp-c:${cols};--sp-r:${rows};--sp-ar:${mv.aspect ?? (idle.style.getPropertyValue('--sp-ar') || 1)};--sp-t:${(ms / 1000).toFixed(3)}s`;
+    idle.after(el);
+    idle.style.visibility = 'hidden';
+    later(() => {
+      if (which === 'falls') {
+        // her last frame holds while she fades
+        el.style.animation = 'none';
+        el.style.backgroundPosition = `${cols > 1 ? 100 : 0}% ${rows > 1 ? 100 : 0}%`;
+        return;
+      }
+      if (!el.isConnected) return;
+      el.remove();
+      idle.style.visibility = '';
+    }, ms - 1000 / fps / 2);
+    return ms;
+  }
+
   /** Clash: an enemy takes a hit; its figure recoils and flashes, and it falls at 0. */
   function hitEnemy(k: Zone, amt: number, cls = 'dmg', tag?: Affinity) {
     const f = S.foes[k];
@@ -1081,7 +1116,11 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       { x: push, rotation: push / 4 },
       { x: 0, rotation: 0, duration: 0.55, ease: 'elastic.out(1,.4)' },
     );
-    if (flash) gsap.fromTo(flash, { opacity: tag === 'weak' ? 0.4 : 0.85 }, { opacity: 0, duration: 0.35 });
+    // her hit move, if she has one (not on the blow that fells her: her fall plays then); the red flash is the
+    // idle frame's shape, so it stays off while a move plays
+    const moving = f.hp > 0 && playMove(k, 'hit') > 0;
+    if (flash && !moving && !pods[k].querySelector('.er-ce-move'))
+      gsap.fromTo(flash, { opacity: tag === 'weak' ? 0.4 : 0.85 }, { opacity: 0, duration: 0.35 });
     if (hurtImg) gsap.fromTo(hurtImg, { opacity: 1 }, { opacity: 0, duration: 0.25, delay: 0.45 });
     thud(cls === 'crit' || tag === 'strong' ? 0.4 : 0.18);
     const D = f.def!;
@@ -1198,7 +1237,16 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           }),
         i * 18,
       );
-    gsap.to(fig, { opacity: 0, y: -12, filter: 'brightness(0.2) blur(3px)', duration: 0.8, ease: 'power1.in' });
+    // her fall plays out first, if she has one; then she fades
+    const falls = playMove(k, 'falls');
+    gsap.to(fig, {
+      opacity: 0,
+      y: -12,
+      filter: 'brightness(0.2) blur(3px)',
+      duration: 0.8,
+      delay: falls ? falls / 1000 + 0.15 : 0,
+      ease: 'power1.in',
+    });
     markSky();
     S.queue.push([esc(f.name) + ' falls', 'Her columns are open sky: matches there charge heroes double']);
     tone(880, 0.4, 'sawtooth', 0.08, 0.3);
@@ -2050,9 +2098,15 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   async function strikeParty(k: Zone) {
     const f = S.foes[k],
       body = pods[k].querySelector('.er-ce-body')!;
-    await tw(body, { scale: 0.97, y: 4, duration: 0.14, ease: 'power1.out' });
-    await tw(body, { scale: 1.1, y: -6, duration: 0.16, ease: 'power3.in' });
-    gsap.to(body, { scale: 1, y: 0, duration: 0.35, ease: 'power2.out' });
+    const move = playMove(k, 'attack');
+    if (move) {
+      // her own attack: the blow lands a little past its middle
+      await wait(move * 0.55);
+    } else {
+      await tw(body, { scale: 0.97, y: 4, duration: 0.14, ease: 'power1.out' });
+      await tw(body, { scale: 1.1, y: -6, duration: 0.16, ease: 'power3.in' });
+      gsap.to(body, { scale: 1, y: 0, duration: 0.35, ease: 'power2.out' });
+    }
     const h = pickHero(k);
     await foeShot(k, h.id);
     onHero(k, basicAttack(f.def!, f.hp, f.max), h);
@@ -2163,9 +2217,16 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     banner(esc(sp.name), esc(D.name) + ' · ' + esc(sp.text));
     el.classList.add('er-ce-casting');
     tone(180, 0.5, 'sawtooth', 0.06, 0.5);
-    await tw(body, { scale: 0.94, y: 6, duration: 0.3, ease: 'power1.out' });
-    await tw(body, { scale: 1.18, y: -10, duration: 0.2, ease: 'power3.in' });
-    gsap.to(body, { scale: 1, y: 0, duration: 0.45, ease: 'power2.out' });
+    const move = playMove(k, 'attack');
+    if (move) {
+      await tw(body, { scale: 1.06, duration: Math.min(0.3, move / 2000), ease: 'power1.out' });
+      await wait(move * 0.45);
+      gsap.to(body, { scale: 1, duration: 0.45, ease: 'power2.out' });
+    } else {
+      await tw(body, { scale: 0.94, y: 6, duration: 0.3, ease: 'power1.out' });
+      await tw(body, { scale: 1.18, y: -10, duration: 0.2, ease: 'power3.in' });
+      gsap.to(body, { scale: 1, y: 0, duration: 0.45, ease: 'power2.out' });
+    }
     el.classList.remove('er-ce-casting');
     shake();
     if (sp.dmg) {

@@ -91,6 +91,12 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   one in the middle is 3 columns wide"); the left enemy is ruby and the centre one blade to match their art. Then
   ("I want them bigger ... as big as possible within the room we have") the cards stay in those columns while the
   figures grow past them and overlap, the sides drawn over the centre one's wings.
+- Enemy moves (2026-12-17, Ayalon, from the Character Studio's Sprite maker): a sprite's `moves` (`hit`, `attack`,
+  `falls`, each a sheet played once) take the idle loop's place on cue, the same size and on the same spot
+  (`playMove` in the controller, `.er-ce-move`): `hit` as a blow lands (not the felling one), `attack` on her basic
+  attack and her special (the blow lands a little past its middle, in place of the lunge), `falls` when she goes down
+  (its last frame holds, then she fades as before). A move left out keeps the recoil, lunge or fade; reduced motion
+  plays none. The red hit flash is the idle frame's shape, so it is off while a move plays.
 - Two waves (2026-12-16, Hadar: "break the fight to two sections, one showing the left and right demons each on 3
   colums size - make sure the size is by the size of the platform. After you kill both monsters you play against the
   boss demon who is on 5 width in the middle. split the HP of the enemis - dont double it"). Wave 1: the left enemy

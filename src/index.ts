@@ -39,6 +39,8 @@ export {
   type ClashRules,
   type EnemyDef,
   type EnemySprite,
+  type EnemyMove,
+  type SpriteMove,
   type SpecialDef,
   type ClashOptions,
   type FateId,
