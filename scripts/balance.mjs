@@ -1,10 +1,12 @@
 // Balance search for Clash (2026-12-16, Hadar: "I want the balance to be 50% victory for normal player").
 // Runs headless fights (src/features/engine/sim.ts) with a "normal player" bot and binary-searches one multiplier on
 // every enemy's health and damage to a 50% win rate. Usage: node scripts/balance.mjs [fights per step, default 2000]
-// [check]: with "check", only report the win rate at each difficulty with the current numbers.
+// [check | target]: with "check", only report the win rate at each difficulty with the current numbers; a number (such
+// as 0.55, 2026-12-17, Hadar: "make it 55%") searches to that win rate instead of 50%.
 import { createServer } from 'vite';
 
 const n = Number(process.argv[2] ?? 2000);
+const target = process.argv[3] && process.argv[3] !== 'check' ? Number(process.argv[3]) : 0.5;
 const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
 const E = await server.ssrLoadModule('/src/features/engine/index.ts');
 const S = await server.ssrLoadModule('/src/features/engine/sim.ts');
@@ -40,7 +42,7 @@ for (let i = 0; i < 12; i++) {
   const mid = (lo + hi) / 2,
     r = rate(mid);
   console.log('try ', fmt(r));
-  if (r.win > 0.5) lo = mid;
+  if (r.win > target) lo = mid;
   else hi = mid;
 }
 const k = (lo + hi) / 2;

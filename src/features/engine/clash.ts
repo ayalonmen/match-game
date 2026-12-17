@@ -184,7 +184,7 @@ export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
     name: 'Percher',
     title: 'Ash Percher',
     element: 'ward',
-    hp: 445,
+    hp: 420,
     atk: 9,
     every: 2,
     special: {
@@ -199,19 +199,19 @@ export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
     name: 'Duelist',
     title: 'Velvet Duelist',
     element: 'blade',
-    hp: 408,
+    hp: 385,
     // pauldron, sword-arm vambrace, hip-arm vambrace, plated skirt, breastplate
-    armor: [26, 30, 30, 42, 54],
-    atk: 15,
+    armor: [24, 28, 28, 40, 51],
+    atk: 14,
     every: 3,
-    rageAtk: 20,
+    rageAtk: 19,
     special: { name: 'Soul Lash', text: '13 damage to every hero', dmg: 13, pattern: 'all' },
   },
   {
     name: 'Prowler',
     title: 'Ember Prowler',
     element: 'ember',
-    hp: 445,
+    hp: 420,
     atk: 9,
     every: 2,
     special: {

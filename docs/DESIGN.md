@@ -165,6 +165,9 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   piece left and a blow that breaks it is spent on it, so pieces fall one at a time. That made armor tougher, so the
   total went from 272 to 182 to keep normal at 48.7% (4000 fights; easy 97.6%, hard 9.5%, brutal 1.0%). The violet bar
   shows the current piece's health, with a pip for each piece left.
+- Normal at 55% wins (2026-12-17, Hadar: "make it 55%"): side enemies 420 health, the Duelist 385 with armor
+  [24, 28, 28, 40, 51], her attack 14 (19 enraged); specials unchanged. 4000 fights: easy 98.8%, normal 54.9%, hard
+  12.0%, brutal 1.4%. `node scripts/balance.mjs N 0.55` searches to a win rate other than 50%.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
