@@ -65,6 +65,151 @@ approved the prototype ("lock this"). The prototype is `docs/reference/ember-run
 - Difficulty scales her health and damage (and the wards'): easy 0.75 / 0.8, normal 1 / 1, hard 1.25 / 1.15,
   brutal 1.5 / 1.3 (`DIFFICULTY` in `engine/rules.ts`).
 
+## Clash (2026-12-16)
+
+A second fight mode beside the approved one (Hadar: "make a plan to create a version of ember ruins with the Empires &
+Puzzles rules, similar animations, and gameplay. make 3 enemies instead of one"; Hadar picked "build it as a new mode").
+The host turns it on with `mode="clash"` (or its own `rules` from `clashRulesFor()`); the Vexa fight is untouched.
+Mechanics only: no names, art, text or layout from that game. Rules in `engine/clash.ts`, tested in `clash.test.ts`.
+
+- Board rules as in that game (2026-12-16, Hadar: "I want to make the rules and animations identical to Empires &
+  Puzzles in the gameplay board mechanics"). The board stays 7x6 (theirs is 7x5) because the gold frame art is drawn
+  for 7x6.
+- Three enemies stand over the board: left over columns 0-1, centre over 2-4, right over 5-6. Each has an element (a
+  rune), health, a basic attack on her own countdown (the crimson seal on her card), a charge bar and a special. The
+  demo (`?clash`) fields the Ash Percher (ward, 294 HP, 6 every 2 turns, Hex: 3 skulls and +15% charge to her allies), the Velvet
+  Duelist (blade, 448 HP, 10 every 3 turns, 13 enraged under half, Soul Lash: 17) and the Ember Prowler (ember, 294 HP, 6
+  every 2 turns, Cinder Pounce: 10 and 2 skulls). The party has 182 HP in Clash (2026-12-16, Hadar: "make
+  the enemies 30% weaker and me 30% more HP"; enemy health and damage x0.7, party x1.3). A host passes its own as
+  `enemies` (`EnemyDef`: an animated `sprite` sheet, a `figure` cutout, or a `portrait` painting shown in a gold arch).
+- Enemy art (2026-12-16, Hadar: "use these sprite sheets to replace the three enemies like example below. make the
+  center one bigger"): Hadar's three idle sheets (6 x 4 frames each, keyed off green, trimmed) play at 12 frames a
+  second, stepped by CSS (`.er-ce-sprite`; a still first frame under reduced motion). As in the Empires & Puzzles
+  screenshot, each stands on her stone base with her card under it: the two sides stand back and higher, the centre
+  one forward, lower and bigger, in front of them. Later the same day Hadar moved the Skirmisher to the left, put the
+  Velvet Duelist in the centre, and asked that each fit her own columns ("left and right side is two columns size, the
+  one in the middle is 3 columns wide"); the left enemy is ruby and the centre one blade to match their art. Then
+  ("I want them bigger ... as big as possible within the room we have") the cards stay in those columns while the
+  figures grow past them and overlap, the sides drawn over the centre one's wings.
+- Two waves (2026-12-16, Hadar: "break the fight to two sections, one showing the left and right demons each on 3
+  colums size - make sure the size is by the size of the platform. After you kill both monsters you play against the
+  boss demon who is on 5 width in the middle. split the HP of the enemis - dont double it"). Wave 1: the left enemy
+  over columns 0-2 and the right one over 4-6; the middle column has no one over it (open sky). When both fall, the
+  centre enemy steps in over columns 1-5, with the outer two open sky (`clashSlot`). Each enemy keeps her own health
+  (294, 448, 294: 1036 in all, as before), so the fight's total is unchanged. A sprite's `base` (platform width over
+  frame width) sizes her so the platform spans her columns; on a short phone the stage's height caps her first.
+- Line-up (2026-12-16, Hadar: "use this on the left side / flip side use the second on right"): the Ash Percher on the
+  left (ward, Hex), the Velvet Duelist as the boss, the Ember Prowler on the right (ember, Cinder Pounce, 10 and 2
+  skulls); the Dusk Skirmisher is out. Both side enemies already turn toward the middle, so neither is mirrored. Then ("make sure they are same size on first
+  battle. for second battle - add this boss animation sheet"): the two side sheets are cut from the same box of their
+  frames and drawn at one scale, so both demons are the same size (the Prowler's platform spans her 3 columns, the
+  Percher's smaller one sits a little inside hers); the boss plays Hadar's new Velvet Duelist sheet.
+- Rune art (2026-12-16, Hadar: "replace the board pieces with these"): flame (ember), potion (vial), ruby, shield
+  (ward) and swords (blade) replace the five rune pictures in `battle/assets`, so both modes and every place a rune
+  shows (cards, intro, badges) use them.
+- Trails (2026-12-16, Hadar: "need more color faded trail on each attack"): each attacking rune also leaves a soft
+  streak of its own strong colour every frame (`.er-streak`, `TRAIL`), fading over 0.55s; off under reduced motion.
+- Background (2026-12-16, Hadar: "implement background"): a `background` prop paints one picture behind the whole
+  fight, sharp and top-aligned (`.er-has-bg`), in place of the blurred stage scene. The demo's Clash uses Hadar's
+  moonlit hall: the hall stands behind the enemies, its dark floor under the board.
+- Notes round (2026-12-16; Hadar approved the plan: "great - carry on"):
+  - The board drops upward in Clash ("flip the drop direction of the board. pieces move up when new ones drop"):
+    runes slide up to fill gaps and new ones rise from under the board; attacks still fly up.
+  - Factions ("add factions to the heros and enemies based on the colors"), replacing the five-rune cycle: Fire
+    (flame: Mara, the Ember Prowler), Nature (potion: Elin), Frost (shield: Garran, the Ash Percher), Light (swords:
+    Kael), Blood (ruby: the Velvet Duelist). Fire > Nature > Frost > Fire; Light and Blood each beat the other. x2 /
+    x0.5 both ways: each enemy attack lands on one hero (seeded pick) and her faction counts against his.
+  - Floats: "Strong!" (big orange, outlined) and "Weak" (grey); nothing on a normal hit.
+  - Hit effects after Hadar's screenshot: a shaft of the rune's colour up its column, a white-gold burst where the
+    hit lands (bigger on Strong!), a ring of her faction's colour flaring on the ground under her.
+  - Combo banner: COMBO n over ATTACK xm (the +10% per cascade already in the rules).
+- Heroes' own health (2026-12-16, Hadar: "lets try splitting the HP between the heroes. one dies the rest continue on
+  alone. heal does all heroes. each enemy attack a different hero each time, what should be the logic behind it?"):
+  - The party's 182 is split evenly (46, 46, 45, 45), each on her card; the party bar shows the sum. A fallen hero
+    greys out, loses her charge and power, and her runes hit for 1. The fight is lost when all four fall.
+  - A heal gives every living hero the same share of her own health that it used to give the party.
+  - Targeting: each basic attack picks a living hero at random (seeded), never the one that enemy hit last while
+    another stands. A special hits every living hero for half its damage. Armor (Shield Wall) still guards everyone.
+  - The combo's ATTACK xm sits in a gold-edged pill on a dark backing and stays up 1.8s ("cant see the damage
+    multiplier").
+- Party row (2026-12-16, Hadar: "remove the full party hp bar - make the heroes icons a bit bigger to fit the board.
+  add more color to the word ... COMBO. when the heroes are ready to activate make a burning effect around them
+  instead of growing in size. each flames by the hero own color"): Clash hides the party bar (Shield Wall's armor
+  stays as a chip), the four cards span the board's width, a ready card no longer pulses but burns (a flickering
+  aura and rising sparks in her own colour), and COMBO is bright gold-orange in a dark outline.
+- Balance (2026-12-16, Hadar: "I want the balance to be 50% victory for normal player"; plan approved: "perfect"):
+  `engine/sim.ts` plays a whole Clash fight without the screen (about 200 fights a second) and `scripts/balance.mjs`
+  searches enemy strength to a 50% win rate for a "normal player" bot (takes the best-looking match 55% of the time,
+  else any legal one; uses a full power 60% of the turns; saves the heal until someone is hurt). The sim matches the
+  browser bot within a few percent (18 swaps and ~138 HP left vs ~17 and ~130). Result: enemy damage x1.6 and health
+  x1.58 (Percher and Prowler 464 HP, 10 a hit; the Duelist 708 HP, 16, 21 enraged; Soul Lash 14 and Cinder Pounce 8
+  to each hero). Win rate on normal 49% (3,000 fights); easy 96%, hard 10%, brutal 1%. A weaker bot (25% / 40%) wins
+  30%, a stronger one (85% / 90%) 68%. Rerun with `node scripts/balance.mjs 3000 check` after any rule change.
+- Specials and attack animations (2026-12-16, Hadar: "enemy left hit twice one hero, enemy right hit two heros boss
+  hit all five / try to improve animations"; read as the specials, the party has four): `SpecialDef.pattern`. The
+  Percher's Twin Talons hits one hero twice for 10 (+15% charge to her allies), the Prowler's Cinder Pounce hits two
+  heroes for 13 (and 2 skulls), the Duelist's Soul Lash hits every hero for 13. Every enemy attack now flies: her
+  faction rune, glowing, with a trail in her colour, arcs from her to the hero it hits, a claw slash crosses that
+  card and a ring flares; Twin Talons fires twice in a row, Cinder Pounce two at once, Soul Lash sweeps two broad
+  slashes across the whole party row with a red flash. Rebalanced with the sim: Percher and Prowler 445 HP, 9 a hit;
+  Duelist 680 HP, 15 (20 enraged). Normal 49% (4,000 fights), easy 98%, hard 9%, brutal 1%.
+- Boss armor (2026-12-16, Hadar: "add this armor for the boss, devide part of her hp for it, as you hit it it
+  shatters and then you hit her"): `EnemyDef.armor` takes hits before health (`soak`). The Duelist's 680 is split
+  272 armor (40%) and 408 health, so the total and the balance are unchanged (normal still 49%). A violet bar over her
+  health shows it. Hadar's five pieces (`EnemySprite.armor`, 7-frame shatter strips) sit over her sprite; one breaks
+  each time the bar passes a fifth (bracers, greaves, then the cuirass), with a burst of violet shards. Her enrage
+  still keys on her health alone.
+- Armor pieces with their own health (2026-12-17, Hadar: "use these instead, each item has its own hp so they fall
+  one by one"): new sheets (pauldron, sword-arm vambrace, hip-arm vambrace, plated skirt, steel breastplate, in that
+  breaking order). `EnemyDef.armor` is now one health per piece, [26, 30, 30, 42, 54]; a hit lands on the outermost
+  piece left and a blow that breaks it is spent on it, so pieces fall one at a time. That made armor tougher, so the
+  total went from 272 to 182 to keep normal at 48.7% (4000 fights; easy 97.6%, hard 9.5%, brutal 1.0%). The violet bar
+  shows the current piece's health, with a pip for each piece left.
+- Normal at 55% wins (2026-12-17, Hadar: "make it 55%"): side enemies 420 health, the Duelist 385 with armor
+  [24, 28, 28, 40, 51], her attack 14 (19 enraged); specials unchanged. 4000 fights: easy 98.8%, normal 54.9%, hard
+  12.0%, brutal 1.4%. `node scripts/balance.mjs N 0.55` searches to a win rate other than 50%.
+- Shatter slow motion (2026-12-17, Hadar: "each time the player break a piece make bit of slow down and maybe zoom on
+  the shatter"): when a piece breaks, GSAP's clock drops to 30% for 0.6s of real time and eases back over 0.35s; her
+  figure zooms to 1.35x on the piece, holds and lets go; the shards fly once it is close and the shatter strip plays
+  over 1.5s. The fight's pauses (`wait`) now run on GSAP's clock so the whole fight slows with it. None of this with
+  reduced motion.
+- Skip to boss (2026-12-17, Hadar: "add a small skip button to get to boss fight"): `skipToBoss` (off by default; the
+  demo turns it on) puts a small "Skip to boss" pill top left during the first wave. It fells both side enemies and
+  brings the boss in, as if the wave had been won; it does nothing while a move is playing out.
+- Armor break, freeze and focus (2026-12-17, Hadar picked it from three GIF previews: "I like the zoom and animation,
+  no need for text or glowing light"): it replaces the quick slow-down. When a piece breaks, the fight's GSAP clock
+  stops (the timeline runs on the wall clock, `playReal`), her figure zooms 1.8x on the piece while the rest darkens,
+  the piece trembles, its shatter strip plays over 1.6s, then the camera lets go and the clock resumes (about 2.7s).
+  No name card, no glow: the breaking blow skips her hit flash, and frozen numbers and beams are hidden meanwhile.
+  Two pieces broken by one strike play one after the other. Reduced motion: the piece just goes.
+- The game's fight (2026-12-17, Ayalon: "I want this as the new mode for the game instead of the match we have now"):
+  Hadar's line-up ships with the module (`CLASH_LINEUP`, art in `battle/assets/clash/`) with the moonlit hall
+  (`CLASH_BACKGROUND`), so `mode="clash"` with no `enemies` or `background` plays the demo's fight. A host's own
+  enemy can be a still picture (Ayalon: "miniature images", a figure on its round stand, cut out): a `sprite` with
+  one frame (`cols` / `rows` default 1, `aspect` measured from the picture when left out) sizes by its stand like
+  Hadar's sheets (`base`: the stand's width over the picture's). A boss given a still keeps her armor health (the
+  violet bar) but has no pieces to break.
+- Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
+  flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
+  afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
+  the enemy above it:
+  its hero's attack (Kael's blades 10, Mara's embers 9, Garran's wards 6, Elin's vials 6), 1 when no hero of that rune
+  fights (rubies always). The damage shows once per enemy as the last rune lands. Each cascade adds +10%.
+- Elements (superseded by factions, below): each rune beat the next, blade > vial > ember > ruby > ward > blade. Strong hits x2, resisted x0.5,
+  shown as a gold "Strong" or a grey "Resisted" over the number. Powers ignore elements.
+- Open sky: once an enemy falls, runes in her columns fly off the top: no hit, double charge. Those columns tint blue.
+- A straight 4 leaves a cross rune where the swiped rune landed (clears itself and its four neighbours); a 5, or an
+  L / T of five, a shard (clears every rune of its kind). Both glow gold and go off when matched; the runes they clear
+  fly up as attacks. No dice and no fallen-in lightning in Clash.
+- Heroes charge at their own pace: Kael and Mara fill in 10 runes, Garran in 8, Elin in 12; rubies give everyone 4%.
+- Tapping an enemy aims the powers (Fire Volley's arrows all go to her); runes always go up their own column.
+- Enemy turn: each enemy's bar fills (+6% for each rune that hit her, +3% a turn). Then left to right: full, she
+  fires her special and empties; otherwise her countdown ticks and at 0 she attacks (a lunge and a claw across the
+  party bar) and it resets. Shield Wall adds a turn to every countdown, as in the Vexa fight.
+- Win when all three fall. `BattleResult.enemies` lists each one's health left; the tier uses their total.
+- Balance: before the 30% change, a bot that plays the first match it finds and fires powers when full won 4 of 4
+  fights on normal in 19 to 31 moves with 55-114 HP left (of 140).
+
 ## The look (2026-11-25)
 
 Ayalon's Water Hag layout (`docs/reference/design/water-hag-layout.png`) with his antique gold art in

@@ -74,7 +74,7 @@ export function rollFate(rng: Rng, party = 4, faces: readonly FateId[] = FACES):
  * A charged rune goes off when it is matched: a bolt clears its column, a row bolt its row, a storm the 3x3 around
  * it. A match of 4 makes a bolt or a row bolt along the swipe that made it.
  */
-export type Charge = 'bolt' | 'row' | 'storm';
+export type Charge = 'bolt' | 'row' | 'storm' | 'plus' | 'shard';
 
 export const LIGHTNING = {
   /** The chance a new rune falls in charged. */
@@ -83,10 +83,23 @@ export const LIGHTNING = {
   max: 3,
 };
 
-/** The cells a charged rune clears (its own included). */
+/**
+ * The cells a charged rune clears (its own included). Clash's cross rune (a match of 4) clears itself and its four
+ * neighbours; its shard (a match of 5) clears every rune of its kind, which the board decides (`shardCells`).
+ */
 export function blastCells(charge: Charge, r: number, c: number): number[] {
   const out: number[] = [];
-  if (charge === 'bolt') for (let rr = 0; rr < ROWS; rr++) out.push(key(rr, c));
+  if (charge === 'plus') {
+    for (const [dr, dc] of [
+      [0, 0],
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ])
+      if (r + dr >= 0 && r + dr < ROWS && c + dc >= 0 && c + dc < COLS) out.push(key(r + dr, c + dc));
+  } else if (charge === 'shard') out.push(key(r, c));
+  else if (charge === 'bolt') for (let rr = 0; rr < ROWS; rr++) out.push(key(rr, c));
   else if (charge === 'row') for (let cc = 0; cc < COLS; cc++) out.push(key(r, cc));
   else
     for (let rr = r - 1; rr <= r + 1; rr++)

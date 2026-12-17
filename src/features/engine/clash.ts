@@ -1,0 +1,357 @@
+import type { Group, Rune, TypeGrid } from './board';
+import { COLS, ROWS, key } from './board';
+import { DIFFICULTY, rulesFor, type Difficulty, type Rules } from './rules';
+
+/*
+  Clash (2026-12-16, Hadar: "make a plan to create a version of ember ruins with the Empires & Puzzles rules ...
+  make 3 enemies instead of one"; plan approved the same day). A second fight mode beside the approved Vexa fight:
+  three enemies stand over the board, every rune attacks the enemy above its column, and the runes carry elements.
+  - The runes carry factions (see FACTION below; the first plan had a five-rune cycle).
+  - Board rules as in that game (2026-12-16, Hadar: "I want to make the rules and animations identical to Empires &
+    Puzzles in the gameplay board mechanics"):
+  - Every rune only attacks (no healing or armor from wards and vials). Each matched rune flies up its own column
+    and hits the first enemy there: its hero's attack, x2 on the element it beats, x0.5 on the one that beats it,
+    1 when no hero of that rune fights. Each cascade adds +10%.
+  - A rune in a fallen enemy's column hits nothing (open sky) and charges its hero x2.
+  - A straight 4 leaves a cross rune (clears itself and its four neighbours), a 5 (or an L / T of five) a shard
+    (clears every rune of its kind); both go off when matched.
+  - Each enemy attacks on its own countdown; its charge bar fills from the runes that hit it plus a trickle, and
+    full, it fires its special on the next enemy turn.
+  Everything here is pure; the controller decides with the seeded RNG before anything animates.
+*/
+
+/**
+ * Factions (2026-12-16, Hadar: "add factions to the heros and enemies based on the colors ... create rules"), as in
+ * Empires & Puzzles: Fire beats Nature, Nature beats Frost, Frost beats Fire; Light and Blood each beat the other.
+ */
+export type Faction = 'fire' | 'nature' | 'frost' | 'light' | 'blood';
+export const FACTION: Record<Rune, Faction> = {
+  ember: 'fire',
+  vial: 'nature',
+  ward: 'frost',
+  blade: 'light',
+  ruby: 'blood',
+};
+export const FACTION_NAME: Record<Faction, string> = {
+  fire: 'Fire',
+  nature: 'Nature',
+  frost: 'Frost',
+  light: 'Light',
+  blood: 'Blood',
+};
+/** Each rune and the one it hits hard. */
+const STRONG_VS: Record<Rune, Rune> = { ember: 'vial', vial: 'ward', ward: 'ember', blade: 'ruby', ruby: 'blade' };
+/** The order the intro draws them in: the triangle, then the pair. */
+export const ELEMENT_CYCLE: readonly Rune[] = ['ember', 'vial', 'ward', 'blade', 'ruby'];
+
+/** The rune that `rune` hits hard. */
+export const beats = (rune: Rune): Rune => STRONG_VS[rune];
+/** The rune that hits `rune` hard. */
+export const beatenBy = (rune: Rune): Rune => (Object.keys(STRONG_VS) as Rune[]).find((r) => STRONG_VS[r] === rune)!;
+
+export type Affinity = 'strong' | 'weak' | 'even';
+
+/** How a rune fares against an enemy of the given element. */
+export function affinity(rune: Rune, element: Rune): Affinity {
+  if (STRONG_VS[rune] === element) return 'strong';
+  // Light and Blood hit each other hard: neither is weak
+  if (STRONG_VS[element] === rune) return 'weak';
+  return 'even';
+}
+
+/** An enemy's attack on a hero: x2 on the faction it beats, x0.5 on the one that beats it (rounded). */
+export function attackOnHero(
+  dmg: number,
+  element: Rune,
+  heroRune: Rune,
+  C: Pick<ClashRules, 'strongMult' | 'weakMult'>,
+) {
+  const a = affinity(element, heroRune);
+  return {
+    dmg: Math.max(1, Math.round(dmg * (a === 'strong' ? C.strongMult : a === 'weak' ? C.weakMult : 1))),
+    affinity: a,
+  };
+}
+
+/** An enemy's special: fired when its charge bar is full, in place of its basic attack. */
+export interface SpecialDef {
+  name: string;
+  /** What it does, for the enemy card and the banner. */
+  text: string;
+  /** Damage to the party. */
+  dmg?: number;
+  /** Runes it curses into skulls. */
+  curse?: number;
+  /** Charge it gives every other living enemy, in percent. */
+  allyCharge?: number;
+  /**
+   * Who `dmg` lands on, each hit for the full `dmg` (2026-12-16, Hadar: "enemy left hit twice one hero, enemy right hit
+   * two heros, boss hit all"): 'double' one hero twice, 'pair' two different heroes, 'all' every living hero
+   * (the default).
+   */
+  pattern?: 'double' | 'pair' | 'all';
+}
+
+/** The heroes a special hits, in order (indexes into `live`, picked with `pick`), for the controller and the sim. */
+export function specialTargets<T>(pattern: SpecialDef['pattern'], live: T[], pick: (n: number) => number): T[] {
+  if (!live.length) return [];
+  if (pattern === 'double') {
+    const h = live[pick(live.length)];
+    return [h, h];
+  }
+  if (pattern === 'pair') {
+    const pool = [...live];
+    const a = pool.splice(pick(pool.length), 1)[0];
+    return pool.length ? [a, pool[pick(pool.length)]] : [a];
+  }
+  return [...live];
+}
+
+export interface EnemyDef {
+  name: string;
+  /** The line under the name on the intro card. */
+  title?: string;
+  element: Rune;
+  hp: number;
+  /** The basic attack, every `every` turns. */
+  atk: number;
+  every: number;
+  /** Under half health the basic attack becomes this (enraged). Unset: no enrage. */
+  rageAtk?: number;
+  special: SpecialDef;
+  /** A full-figure cutout (transparent), and the same figure hurt. */
+  figure?: string;
+  figureHurt?: string;
+  /** A painting, shown in an arched frame when there is no cutout. */
+  portrait?: string;
+  /**
+   * Armor over her health (2026-12-16, Hadar: "add this armor for the boss, devide part of her hp for it, as you hit it
+   * it shatters and then you hit her"): hits take it down first, then her health. Unset: none.
+   * Each piece has its own health, in the order they break (2026-12-17, Hadar: "each item has its own hp so they fall
+   * one by one"): a hit lands on the outermost piece left, and what breaks it is spent on it, not carried on.
+   */
+  armor?: number[];
+  /** An animated cutout: a sheet of `cols` x `rows` frames (transparent), played left to right, top to bottom, in a
+   * loop. `aspect` is one frame's width over its height. Wins over `figure`. */
+  sprite?: EnemySprite;
+}
+
+export interface EnemySprite {
+  src: string;
+  /** Frames across and down (default 1 each: a still picture, such as a miniature on its stand). */
+  cols?: number;
+  rows?: number;
+  /** One frame's width over its height (default: measured from the picture once it loads). */
+  aspect?: number;
+  /** Frames a second (default 12). */
+  fps?: number;
+  /** The width of her platform over the frame's width (default 1): she is sized so it spans her columns. */
+  base?: number;
+  /**
+   * Her armor pieces, worn over the sprite, in the order they break (one for each of her `armor` healths): each a strip of `frames`
+   * shatter frames (the first intact) and its box over the sprite frame, in percent [left, top, width, height].
+   */
+  armor?: {
+    src: string;
+    frames: number;
+    box: [number, number, number, number];
+    /** Its name. */
+    name?: string; /** Where the intact piece sits in its box, in percent [x, y] (default the middle): the camera aims there. */
+    at?: [number, number];
+  }[];
+}
+
+export interface ClashRules {
+  /** Left (columns 0-1), centre (2-4), right (5-6). */
+  enemies: [EnemyDef, EnemyDef, EnemyDef];
+  /** Attack per rune, from the hero who fights with it; a rune with no hero of its kind in the party hits for
+   * `unfieldedAtk` (rubies have no hero). */
+  atk: Record<Rune, number>;
+  unfieldedAtk: number;
+  /** Each cascade after the first adds this share. */
+  comboStep: number;
+  /** Runes to fill the hero who charges from this rune (rubies charge everyone `rubyCharge`). */
+  pace: Record<Exclude<Rune, 'ruby'>, number>;
+  rubyCharge: number;
+  strongMult: number;
+  weakMult: number;
+  /** Charge an enemy gains from each rune that hits it, and every turn, in percent. */
+  chargePerTile: number;
+  chargeTrickle: number;
+  /** A hero's charge from a match in an open-sky column is multiplied by this. */
+  openSkyCharge: number;
+}
+
+/** The demo's line-up: three enemies over the board (30% weaker since 2026-12-16, Hadar's ask). */
+/**
+ * Health and damage are the balanced ones (2026-12-16, Hadar: "I want the balance to be 50% victory for normal
+ * player"): x1.89 on the earlier numbers, found by `scripts/balance.mjs` (thousands of simulated fights, sim.ts) to
+ * give the "normal player" bot a 50% win rate on normal.
+ */
+export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
+  {
+    name: 'Percher',
+    title: 'Ash Percher',
+    element: 'ward',
+    hp: 420,
+    atk: 9,
+    every: 2,
+    special: {
+      name: 'Twin Talons',
+      text: 'hits one hero twice for 10, +15% charge to her allies',
+      dmg: 10,
+      pattern: 'double',
+      allyCharge: 15,
+    },
+  },
+  {
+    name: 'Duelist',
+    title: 'Velvet Duelist',
+    element: 'blade',
+    hp: 385,
+    // pauldron, sword-arm vambrace, hip-arm vambrace, plated skirt, breastplate
+    armor: [24, 28, 28, 40, 51],
+    atk: 14,
+    every: 3,
+    rageAtk: 19,
+    special: { name: 'Soul Lash', text: '13 damage to every hero', dmg: 13, pattern: 'all' },
+  },
+  {
+    name: 'Prowler',
+    title: 'Ember Prowler',
+    element: 'ember',
+    hp: 420,
+    atk: 9,
+    every: 2,
+    special: {
+      name: 'Cinder Pounce',
+      text: '13 damage to two heroes, 2 runes to skulls',
+      dmg: 13,
+      pattern: 'pair',
+      curse: 2,
+    },
+  },
+];
+
+/** The party's health in Clash (2026-12-16, Hadar: "make the enemies 30% weaker and me 30% more HP"): 140 x 1.3. */
+export const CLASH_PARTY_HP = 182;
+
+export const CLASH_DEFAULTS: Omit<ClashRules, 'enemies'> = {
+  atk: { blade: 10, ember: 9, ward: 6, vial: 6, ruby: 1 },
+  unfieldedAtk: 1,
+  comboStep: 0.1,
+  pace: { blade: 10, ember: 10, ward: 8, vial: 12 },
+  rubyCharge: 4,
+  strongMult: 2,
+  weakMult: 0.5,
+  chargePerTile: 6,
+  chargeTrickle: 3,
+  openSkyCharge: 2,
+};
+
+export interface ClashOptions {
+  difficulty?: Difficulty;
+  /** The three enemies (default CLASH_ENEMIES). */
+  enemies?: [EnemyDef, EnemyDef, EnemyDef];
+}
+
+/**
+ * Rules for a Clash fight: the usual `Rules` (party, burn, cascades, powers, dice) with `clash` set. Difficulty scales
+ * the enemies' health and damage as it does Vexa's.
+ */
+export function clashRulesFor(opts: ClashOptions = {}): Rules {
+  const d = DIFFICULTY[opts.difficulty ?? 'normal'];
+  const dmg = (n: number | undefined) => (n == null ? n : Math.round(n * d.dmg));
+  const enemies = (opts.enemies ?? CLASH_ENEMIES).map((e) => ({
+    ...e,
+    hp: Math.round(e.hp * d.hp),
+    armor: e.armor?.map((a) => Math.round(a * d.hp)),
+    atk: dmg(e.atk)!,
+    rageAtk: dmg(e.rageAtk),
+    special: { ...e.special, dmg: dmg(e.special.dmg) },
+  })) as ClashRules['enemies'];
+  const base = rulesFor({ wards: true, difficulty: opts.difficulty, enemyName: enemies[1].name });
+  return {
+    ...base,
+    heroHp: CLASH_PARTY_HP,
+    comboStep: CLASH_DEFAULTS.comboStep,
+    clash: { ...CLASH_DEFAULTS, enemies },
+  };
+}
+
+/** What a matched group does to the enemy it hits. */
+export interface RuneHit {
+  dmg: number;
+  affinity: Affinity;
+}
+
+/**
+ * `n` runes hitting an enemy of `element`, at combo multiplier `m`; `fielded` is whether a hero of this rune fights
+ * (else each rune hits for `unfieldedAtk`).
+ */
+export function runeHit(rune: Rune, n: number, m: number, element: Rune, C: ClashRules, fielded = true): RuneHit {
+  const a = affinity(rune, element);
+  const k = a === 'strong' ? C.strongMult : a === 'weak' ? C.weakMult : 1;
+  const atk = fielded ? C.atk[rune] : C.unfieldedAtk;
+  return { dmg: Math.max(1, Math.round(atk * n * m * k)), affinity: a };
+}
+
+/** What a match leaves behind in Clash: a straight 4 a cross rune, a 5 (or an L / T of five) a shard. */
+export function clashForge(group: Group): 'plus' | 'shard' | null {
+  if (group.maxRun >= 5 || group.cells.length >= 5) return 'shard';
+  if (group.maxRun >= 4) return 'plus';
+  return null;
+}
+
+/** The cells a shard clears: every rune of its kind on the board (its own cell included). */
+export function shardCells(g: TypeGrid, rune: Rune, at: number): number[] {
+  const out = new Set<number>([at]);
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (g[r][c] === rune) out.add(key(r, c));
+  return [...out];
+}
+
+/** Charge (percent) a hero gains per rune of its own kind; rubies give `rubyCharge` to everyone. */
+export const chargePerRune = (rune: Rune, C: ClashRules): number =>
+  rune === 'ruby' ? C.rubyCharge : 100 / C.pace[rune];
+
+/** An enemy's charge after the player's move: what it had, the runes that hit it and the trickle. */
+export function chargeAfterTurn(charge: number, tiles: number, C: ClashRules): number {
+  return Math.min(100, charge + tiles * C.chargePerTile + C.chargeTrickle);
+}
+
+/**
+ * A hit on an enemy. While she has armor, the hit lands on her outermost piece left (the first above 0); a blow that
+ * breaks it is spent on it. With no armor left it goes to her health. `broke` is the index of the piece it broke, or -1.
+ */
+export function soak(
+  armor: readonly number[],
+  hp: number,
+  dmg: number,
+): { armor: number[]; hp: number; broke: number } {
+  const i = armor.findIndex((a) => a > 0);
+  if (i < 0) return { armor: [...armor], hp: Math.max(0, hp - dmg), broke: -1 };
+  const next = [...armor];
+  next[i] = Math.max(0, armor[i] - dmg);
+  return { armor: next, hp, broke: next[i] === 0 ? i : -1 };
+}
+
+/** Her armor left, all pieces together. */
+export const armorLeft = (armor: readonly number[]) => armor.reduce((a, b) => a + b, 0);
+
+/** The enemy's basic attack now: enraged under half health when it has a rage attack. */
+export function basicAttack(e: Pick<EnemyDef, 'atk' | 'rageAtk'>, hp: number, max: number): number {
+  return e.rageAtk != null && hp <= max / 2 ? e.rageAtk : e.atk;
+}
+
+/**
+ * The two waves (2026-12-16, Hadar: "break the fight to two sections"): first the left and right enemies, 3 columns
+ * each, then the centre one alone, 5 columns wide. Which enemy (0 left, 1 centre, 2 right) stands over column `c`;
+ * the enemy named for a column no one stands over is not in the fight, so its runes fly into open sky (wave 1: the
+ * middle column; wave 2: the two outer ones).
+ */
+export function clashSlot(c: number, wave: 1 | 2): 0 | 1 | 2 {
+  if (wave === 1) return c <= 2 ? 0 : c >= 4 ? 2 : 1;
+  return c <= 0 ? 0 : c >= 6 ? 2 : 1;
+}
+/** Which enemies fight in each wave. */
+export const CLASH_WAVES: readonly (readonly (0 | 1 | 2)[])[] = [[0, 2], [1]];
