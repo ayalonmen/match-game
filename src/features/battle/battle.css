@@ -199,7 +199,13 @@
   z-index: 3;
 }
 .er-stage.er-has-fig .er-shade {
-  background: linear-gradient(180deg, rgba(18, 12, 13, 0.6) 0%, rgba(18, 12, 13, 0) 34%, rgba(18, 12, 13, 0) 70%, rgba(18, 12, 13, 0.6) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(18, 12, 13, 0.6) 0%,
+    rgba(18, 12, 13, 0) 34%,
+    rgba(18, 12, 13, 0) 70%,
+    rgba(18, 12, 13, 0.6) 100%
+  );
 }
 .er-bossbar {
   position: absolute;
@@ -249,7 +255,15 @@
   right: 0;
   top: 4px;
   height: 2px;
-  background: linear-gradient(90deg, rgba(242, 198, 109, 0.95), rgba(242, 198, 109, 0.95) 40%, transparent 41%, transparent 59%, rgba(242, 198, 109, 0.95) 60%, transparent);
+  background: linear-gradient(
+    90deg,
+    rgba(242, 198, 109, 0.95),
+    rgba(242, 198, 109, 0.95) 40%,
+    transparent 41%,
+    transparent 59%,
+    rgba(242, 198, 109, 0.95) 60%,
+    transparent
+  );
 }
 .er-flourish i {
   position: absolute;
@@ -1621,5 +1635,135 @@
   }
   .er-hc .er-pw {
     font-size: 7px;
+  }
+}
+
+/* ---------- comic panel cut-in (a clip mid-fight, 2026-12-17) ---------- */
+.er-comic {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.er-comic-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 5, 6, 0.78);
+}
+/* manga speed lines bursting from the middle */
+.er-comic-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 220vmax;
+  height: 220vmax;
+  margin: -110vmax 0 0 -110vmax;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 236, 200, 0.5) 0deg 1.2deg,
+    transparent 1.2deg 7deg,
+    rgba(255, 210, 140, 0.3) 7deg 7.6deg,
+    transparent 7.6deg 11deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 14%, #000 30%);
+  mask-image: radial-gradient(circle, transparent 14%, #000 30%);
+  animation: er-comic-spin 14s linear infinite;
+}
+@keyframes er-comic-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.er-comic-panel {
+  position: relative;
+  width: 92%;
+  aspect-ratio: 4 / 3.3;
+  filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.7));
+  will-change: transform, opacity;
+}
+/* white paper edge, then the black ink line, then the clip: three slanted cuts of the same shape */
+.er-comic-panel::before,
+.er-comic-ink,
+.er-comic-art {
+  clip-path: polygon(3% 7%, 100% 0%, 96% 93%, 0% 100%);
+}
+.er-comic-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #f6ecd8;
+}
+.er-comic-ink {
+  position: absolute;
+  inset: 7px;
+  background: #0b0708;
+}
+.er-comic-art {
+  position: absolute;
+  inset: 5px;
+  background: #000;
+  overflow: hidden;
+}
+.er-comic-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+/* print halftone over the clip */
+.er-comic-dots {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(rgba(0, 0, 0, 0.35) 0.9px, transparent 1.3px) 0 0 / 5px 5px;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+  pointer-events: none;
+}
+.er-comic-cap {
+  position: absolute;
+  left: 2%;
+  top: -4%;
+  max-width: 62%;
+  padding: 7px 11px 8px;
+  background: #f3d57a;
+  color: #1a1110;
+  border: 3px solid #0b0708;
+  box-shadow: 4px 4px 0 #0b0708;
+  font: italic 600 13px/1.25 var(--body);
+  transform: rotate(-4deg);
+}
+.er-comic-sfx {
+  position: absolute;
+  right: 3%;
+  bottom: -9%;
+  font-family: var(--display);
+  font-size: 46px;
+  line-height: 1;
+  letter-spacing: 1px;
+  color: #ffd25e;
+  -webkit-text-stroke: 3px #0b0708;
+  paint-order: stroke fill;
+  text-shadow:
+    4px 4px 0 #b2231b,
+    7px 7px 0 #0b0708;
+  pointer-events: none;
+}
+.er-comic-skip {
+  position: absolute;
+  right: 14px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 198, 109, 0.6);
+  background: rgba(18, 12, 13, 0.75);
+  color: var(--gold);
+  font: 600 14px var(--body);
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-comic-burst {
+    animation: none;
   }
 }

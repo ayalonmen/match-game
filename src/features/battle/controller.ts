@@ -108,6 +108,8 @@ export interface ControllerOptions {
   d20Fates?: FateId[];
   /** The chance a new rune falls in charged with lightning, 0 to 1 (default LIGHTNING.chance; 0 is none). */
   lightningChance?: number;
+  /** A short clip in a comic panel that plays over the board once, when the enemy first drops to `at` of her health. */
+  comicPanel?: ComicPanel;
   /** The test buttons: charge the whole party, restart. */
   devTools: boolean;
   allowRetry: boolean;
@@ -143,6 +145,20 @@ export interface BattleHandle {
 }
 
 export type Zone = 'left' | 'vexa' | 'right';
+/** A cut-in clip shown mid-fight in a slanted comic panel; the fight waits until it ends or is skipped. */
+export interface ComicPanel {
+  /** The clip (any shape; it fills the panel). */
+  src: string;
+  /** Her health, 0 to 1, at which it plays (default 0.5, as she enrages). */
+  at?: number;
+  /** The caption box in the panel's corner. */
+  caption?: string;
+  /** The sound word that pops on the panel, and when (seconds into the clip). */
+  sfx?: string;
+  sfxAt?: number;
+  /** Play the clip's own sound (default true; never when the fight is muted). */
+  sound?: boolean;
+}
 export type FigureFraming = 'auto' | 'full' | 'close';
 type Die = 'd20' | 'd20a';
 interface Tile {
@@ -290,6 +306,31 @@ const isDie = (t: CellType | null): t is Die => t === 'd20' || t === 'd20a';
 const strikes = (t: CellType): t is 'blade' | 'ember' | 'ruby' => t === 'blade' || t === 'ember' || t === 'ruby';
 const num = (v: string | number) => Number(v);
 
+/** The comic panel's markup, made once at mount so the clip is loaded before she drops to half. */
+function mountComic(app: HTMLElement, c: ComicPanel) {
+  const el = document.createElement('div');
+  el.className = 'er-comic';
+  el.hidden = true;
+  el.innerHTML = `<div class="er-comic-dim"></div><div class="er-comic-burst"></div>
+    <div class="er-comic-panel"><div class="er-comic-ink"><div class="er-comic-art">
+      <video class="er-comic-video" playsinline preload="auto" src="${esc(c.src)}"></video><div class="er-comic-dots"></div>
+    </div></div>${c.caption ? `<div class="er-comic-cap">${esc(c.caption)}</div>` : '<div class="er-comic-cap" hidden></div>'}
+    <div class="er-comic-sfx">${esc(c.sfx ?? '')}</div></div>
+    <button type="button" class="er-comic-skip">Skip ›</button>`;
+  app.appendChild(el);
+  const q = <T extends Element = HTMLElement>(s: string) => el.querySelector(s) as T;
+  return {
+    el,
+    dim: q('.er-comic-dim'),
+    burst: q('.er-comic-burst'),
+    panel: q('.er-comic-panel'),
+    video: q<HTMLVideoElement>('.er-comic-video'),
+    cap: q('.er-comic-cap'),
+    sfx: q('.er-comic-sfx'),
+    skip: q<HTMLButtonElement>('.er-comic-skip'),
+  };
+}
+
 function markup(o: ControllerOptions) {
   const E = esc(o.enemyName),
     F = o.rules.foes;
@@ -393,6 +434,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     vexa: $('.er-vexa-mark'),
   };
   const muted = !!o.muted;
+  const comic = o.comicPanel ? mountComic(app, o.comicPanel) : null;
+  let comicDue = false,
+    comicShown = false;
   let S!: State;
   let grid: (Tile | null)[][] = [];
   let s = 56,
@@ -791,6 +835,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (k === 'vexa' && !FIG) gsap.fromTo(bossFlash, { opacity: 0.55 }, { opacity: 0, duration: 0.3 });
     thud(cls === 'crit' ? 0.4 : 0.18);
     if (f.hp <= 0 && k !== 'vexa') breakWard(k);
+    if (k === 'vexa' && comic && !comicShown && f.hp > 0 && f.hp <= f.max * (o.comicPanel?.at ?? 0.5)) {
+      comicShown = true;
+      comicDue = true;
+    }
     if (k === 'vexa' && !f.enraged && f.hp > 0 && f.hp <= f.max / 2) {
       f.enraged = true;
       f.every = N.foes.vexa.rageEvery;
@@ -810,7 +858,71 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     S.queue.push([esc(f.name) + ' shattered', `${E} is exposed · her next attack is delayed`]);
     tone(880, 0.4, 'sawtooth', 0.08, 0.3);
   }
+  /* ---------- the comic panel cut-in ---------- */
+  async function playComic() {
+    if (!comic) return;
+    const { el, panel, video, cap, sfx, skip, dim, burst } = comic;
+    const cfg = o.comicPanel!;
+    el.hidden = false;
+    video.currentTime = 0;
+    video.muted = muted || cfg.sound === false;
+    gsap.set([dim, burst], { opacity: 0 });
+    gsap.set(panel, { opacity: 0, scale: 0.25, rotation: -16, x: 0, y: 0 });
+    gsap.set(cap, { opacity: 0, x: -24 });
+    gsap.set(sfx, { opacity: 0, scale: 2.6, rotation: -8 });
+    gsap.set(skip, { opacity: 0 });
+    gsap.to(dim, { opacity: 1, duration: 0.25 });
+    gsap.to(burst, { opacity: 0.55, duration: 0.4 });
+    thud(0.35);
+    shake(1.4);
+    await tw(panel, { opacity: 1, scale: 1, rotation: -3, duration: 0.42, ease: 'back.out(1.6)' });
+    gsap.to(cap, { opacity: 1, x: 0, duration: 0.3, ease: 'power2.out' });
+    let done!: () => void;
+    const finished = new Promise<void>((r) => (done = r));
+    const tryPlay = video.play();
+    tryPlay?.catch(() => {
+      // no sound without a fresh tap on some phones: play it silent
+      video.muted = true;
+      video.play().catch(() => done());
+    });
+    const onEnd = () => done();
+    video.addEventListener('ended', onEnd, { once: true });
+    video.addEventListener('error', onEnd, { once: true });
+    const safety = window.setTimeout(done, 20000);
+    // the sound word pops on the clip's own clock, so a slow start doesn't put it early
+    let popped = !cfg.sfx;
+    const onTime = () => {
+      if (popped || video.currentTime < (cfg.sfxAt ?? 1.2)) return;
+      popped = true;
+      gsap.to(sfx, { opacity: 1, scale: 1, rotation: -8, duration: 0.28, ease: 'back.out(3)' });
+      gsap.fromTo(panel, { x: 6 }, { x: 0, duration: 0.4, ease: 'elastic.out(1,.3)' });
+      thud(0.3);
+    };
+    video.addEventListener('timeupdate', onTime);
+    const skipT = window.setTimeout(() => {
+      gsap.to(skip, { opacity: 1, duration: 0.3 });
+      skip.onclick = () => done();
+    }, 1500);
+    await finished;
+    clearTimeout(safety);
+    video.removeEventListener('timeupdate', onTime);
+    clearTimeout(skipT);
+    skip.onclick = null;
+    video.removeEventListener('ended', onEnd);
+    video.removeEventListener('error', onEnd);
+    video.pause();
+    if (dead) return;
+    gsap.to([skip, cap, sfx], { opacity: 0, duration: 0.15 });
+    gsap.to(burst, { opacity: 0, duration: 0.35 });
+    await tw(panel, { x: 70, y: 260, rotation: 14, opacity: 0, duration: 0.45, ease: 'power2.in' });
+    await tw(dim, { opacity: 0, duration: 0.2 });
+    el.hidden = true;
+  }
   async function flushBanners() {
+    if (comicDue && !S.over) {
+      comicDue = false;
+      await playComic();
+    }
     while (S.queue.length) {
       const [a, b] = S.queue.shift()!;
       banner(a, b);
@@ -2971,6 +3083,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   function start(first = false) {
     const F = N.foes;
+    comicDue = comicShown = false;
     S = {
       hp: N.heroHp,
       maxHp: N.heroHp,

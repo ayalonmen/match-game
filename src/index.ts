@@ -10,6 +10,7 @@ export {
   type BattleResult,
   type BattleHandle,
   type FigureFraming,
+  type ComicPanel,
 } from './features/battle';
 export {
   rulesFor,

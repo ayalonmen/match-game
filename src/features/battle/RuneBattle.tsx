@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { rulesFor, type Difficulty, type FateId, type Rules } from '../engine';
-import { mountBattle, type BattleHandle, type BattleResult, type FigureFraming } from './controller';
+import { mountBattle, type BattleHandle, type BattleResult, type ComicPanel, type FigureFraming } from './controller';
 import { partyFor, type HeroId, type PartyOverrides } from './heroes';
 import vexaImg from './assets/vexa.webp';
 import './battle.css';
@@ -50,6 +50,8 @@ export interface RuneBattleProps {
   d20Fates?: FateId[];
   /** The chance a new rune falls in charged with lightning, 0 to 1. Default 0.05; 0 turns them off. */
   lightningChance?: number;
+  /** A short clip in a slanted comic panel that plays over the board once, when the enemy first drops to its `at` (default half health). */
+  comicPanel?: ComicPanel;
   /** The test buttons (charge the party, restart). */
   devTools?: boolean;
   /** No sound (follow the host's own sound setting). */
@@ -122,6 +124,7 @@ export function RuneBattle(props: RuneBattleProps) {
     d10Damage,
     d20Fates,
     lightningChance,
+    comicPanel,
   } = props;
   const {
     introTitle = 'Ember Runes',
@@ -153,6 +156,7 @@ export function RuneBattle(props: RuneBattleProps) {
     d10Damage,
     d20Fates,
     lightningChance,
+    comicPanel,
     introTitle,
     introSub,
     allowRetry,
@@ -191,6 +195,7 @@ export function RuneBattle(props: RuneBattleProps) {
       d10Damage: s.d10Damage,
       d20Fates: s.d20Fates,
       lightningChance: s.lightningChance,
+      comicPanel: s.comicPanel,
       allowRetry: !!s.allowRetry,
       mustWin: !!s.mustWin,
       hasContinue: s.hasContinue,
