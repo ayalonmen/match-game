@@ -25,9 +25,9 @@ approved the prototype ("lock this"). The prototype is `docs/reference/ember-run
     Blade Storm (every rune and skull on the board turns to blades, then they all match; its matches forge no die,
     so it can't chain into another golden die), Hero Surge (a random hero's power, free, picked with the roll),
     Tempest (four runes charge with lightning, one by one, then all go off).
-  Without WebGL the gold die flies up in 2D and the same fate plays.
-  The host can tune them: `d10Damage` (per pip, default 8), `d20Fates` (which fates are on the faces, taking
-  turns; default all three) and `lightningChance` (0 to 1, default 0.05; 0 turns lightning runes off).
+    Without WebGL the gold die flies up in 2D and the same fate plays.
+    The host can tune them: `d10Damage` (per pip, default 8), `d20Fates` (which fates are on the faces, taking
+    turns; default all three) and `lightningChance` (0 to 1, default 0.05; 0 turns lightning runes off).
 - Die art (2026-11-26, Ayalon's images): on the board a silver die for the d10 (the lightning die of a match of 4) and a gold d20 for the golden
   die (`assets/ui/die-silver.webp`, `die-gold.webp`); the 3D die matches the gold one (amber faces with veins,
   thick gold edges). The next move shows in Ayalon's frame (`intent-frame.webp`): turns left in the crimson seal,
@@ -97,6 +97,14 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   attack and her special (the blow lands a little past its middle, in place of the lunge), `falls` when she goes down
   (its last frame holds, then she fades as before). A move left out keeps the recoil, lunge or fade; reduced motion
   plays none. The red hit flash is the idle frame's shape, so it is off while a move plays.
+- Enemy phases (2026-12-17, Ayalon: "reaching 50% or reaching 30% ... a new idle and hit animation ... everything needs
+  to change"): an enemy's `phases` (`EnemyPhase`: `at` a share of her full health, `name`, `title`, `element`, `power`,
+  `banner`, `change`, `sprite`, `cut`). When a blow drops her to a mark (and she still stands) her change waits for the
+  next pause (`phaseDue`, played in `flushBanners` after the banners already queued; a blow past two marks plays both):
+  her `cut` clip first (the comic panel, or straight on the whole screen with `full`), then she flares, plays her
+  `change` sheet once and comes back as `phaseDef(base, phase, prev)` (what a phase leaves out stays as in the phase before): her new name on the card, her rune (faction), her
+  attacks and special x`power` of her first phase's (not stacking), and her new `sprite` (idle and moves; her armor
+  pieces and stand stay). A banner names her. The sim (`engine/sim.ts`) changes her the same way.
 - Two waves (2026-12-16, Hadar: "break the fight to two sections, one showing the left and right demons each on 3
   colums size - make sure the size is by the size of the platform. After you kill both monsters you play against the
   boss demon who is on 5 width in the middle. split the HP of the enemis - dont double it"). Wave 1: the left enemy
@@ -230,6 +238,7 @@ The fight waits for it (it plays at the next banner pause). The clip is made onc
 
 Ayalon's Water Hag layout (`docs/reference/design/water-hag-layout.png`) with his antique gold art in
 `src/features/battle/assets/ui/`:
+
 - No name row and no buttons on the stage (Ayalon, to give the figure room; the enemy card shows her name). At the
   top: her health in Ember Wheels' ornate frame (the textured red fill is clipped, not squeezed), then the countdown
   seal, her next move and the Warded / Enraged / Burning chips. The test buttons show only with devTools; sound
@@ -246,6 +255,7 @@ Ayalon's Water Hag layout (`docs/reference/design/water-hag-layout.png`) with hi
 
 `enemyFigure` (a Studio full-figure cutout) puts her on the stage in place of the painting: she stands in front of
 `stageImage` (the story's scene; her painting by default), blurred and darkened, with the wards at her feet.
+
 - Framing: closer by default (her upper body, as big as the stage allows; Ayalon's pick 2026-11-25); `full` shows
   the whole figure, `auto` picks full body when the stage below the header has 140px or more.
 - She breathes (a slow idle), recoils with a red flash and her hurt mood (`enemyFigureHurt`) when hit, gathers and

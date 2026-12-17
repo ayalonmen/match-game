@@ -4,6 +4,9 @@ import {
   attackOnHero,
   basicAttack,
   soak,
+  phaseDef,
+  phaseOrder,
+  phasesReached,
   specialTargets,
   chargeAfterTurn,
   chargePerRune,
@@ -70,6 +73,9 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
   // enemies: 0 left, 1 centre, 2 right
   const foes = C.enemies.map((e) => ({
     def: e,
+    base: e,
+    phases: phaseOrder(e.phases),
+    phase: 0,
     hp: e.hp,
     max: e.hp,
     armor: [...(e.armor ?? [])],
@@ -90,6 +96,9 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
     const r = soak(f.armor, f.hp, Math.max(1, Math.round(d)));
     f.armor = r.armor;
     f.hp = r.hp;
+    // her phases: she changes as her health drops past each mark
+    const reached = phasesReached(f.phases, f.phase, f.hp, f.max);
+    for (; f.phase < reached; f.phase++) f.def = phaseDef(f.base, f.phases[f.phase], f.def);
     if (f.hp === 0) {
       f.alive = false;
       f.burn = 0;
