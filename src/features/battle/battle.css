@@ -1638,6 +1638,900 @@
   }
 }
 
+/* ---------- Clash (2026-12-16): three enemies over the board, each over its own columns ---------- */
+.er-clash .er-stage {
+  min-height: 190px;
+}
+.er-cx {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.er-ce {
+  --ec: #f2c66d;
+  position: absolute;
+  top: 6px;
+  bottom: 0;
+  pointer-events: auto;
+  cursor: pointer;
+}
+/* two waves (2026-12-16, Hadar: "one showing the left and right demons each on 3 colums size ... After you kill both
+   monsters you play against the boss demon who is on 5 width in the middle") */
+.er-ce[data-foe='left'] {
+  left: 0;
+  width: calc(100% * 3 / 7);
+}
+.er-ce[data-foe='vexa'] {
+  left: calc(100% * 1 / 7);
+  width: calc(100% * 5 / 7);
+}
+.er-ce[data-foe='right'] {
+  left: calc(100% * 4 / 7);
+  width: calc(100% * 3 / 7);
+}
+.er-app:not(.er-wave2) .er-ce[data-foe='vexa'],
+.er-wave2 .er-ce:not([data-foe='vexa']) {
+  visibility: hidden;
+}
+.er-wave2 .er-ce:not([data-foe='vexa']) {
+  transition: visibility 0s 1s;
+}
+.er-ce.er-el-blade {
+  --ec: #cfe2ff;
+}
+.er-ce.er-el-ember {
+  --ec: #ff7a2e;
+}
+.er-ce.er-el-ruby {
+  --ec: #ff4a60;
+}
+.er-ce.er-el-ward {
+  --ec: #79c0ff;
+}
+.er-ce.er-el-vial {
+  --ec: #6ee678;
+}
+/* the figure: her upper body, from under the card to past the stage's floor (cut by the stage) */
+.er-ce-fig {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  top: 52px;
+  height: calc((100% - 52px) * 1.15);
+  pointer-events: none;
+}
+.er-ce[data-foe='vexa'] .er-ce-fig {
+  left: 2%;
+  right: 2%;
+  top: 48px;
+  height: calc((100% - 48px) * 1.3);
+}
+.er-ce-body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 70%;
+  animation: er-breathe 3.4s ease-in-out infinite;
+}
+.er-ce[data-foe='left'] .er-ce-body {
+  animation-delay: -1.1s;
+}
+.er-ce[data-foe='right'] .er-ce-body {
+  animation-delay: -2.3s;
+}
+.er-ce.er-ce-raging .er-ce-body {
+  animation-duration: 1.6s;
+}
+.er-root .er-ce-body > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  object-position: 50% 0;
+}
+.er-root .er-ce-body > .er-ce-hurt,
+.er-root .er-ce-body > .er-ce-flash {
+  opacity: 0;
+}
+.er-ce-img {
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6));
+}
+.er-ce-flash {
+  filter: brightness(0.5) sepia(1) hue-rotate(-40deg) saturate(9) brightness(1.4);
+}
+/* a painting without a cutout stands in a gold arch */
+.er-root .er-ce-body > img.er-ce-portrait {
+  left: 50%;
+  top: 4px;
+  width: auto;
+  height: min(62%, 190px);
+  aspect-ratio: 3 / 4;
+  transform: translateX(-50%);
+  object-fit: cover;
+  object-position: 50% 30%;
+  border-radius: 999px 999px 10px 10px;
+  border: 2px solid var(--bronze);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 18px color-mix(in srgb, var(--ec) 45%, transparent),
+    0 8px 18px rgba(0, 0, 0, 0.7);
+}
+.er-ce-body > .er-ce-flash.er-ce-portrait {
+  border-color: transparent;
+}
+.er-ce-sigil {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  height: 50%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ec);
+  background: radial-gradient(circle at 40% 35%, rgba(255, 255, 255, 0.2), rgba(0, 0, 0, 0.7) 70%);
+}
+.er-ce-sigil img {
+  width: 60%;
+}
+div.er-ce-flash:not(.er-ce-sprite) {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #ff4a4a;
+  opacity: 0;
+}
+/* her card: element, name, health, charge */
+.er-ce-card {
+  position: relative;
+  z-index: 2;
+  margin: 0 auto;
+  width: min(100%, 132px);
+  padding: 3px 5px 4px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, rgba(30, 18, 16, 0.92), rgba(14, 9, 10, 0.88));
+  border: 1px solid rgba(185, 138, 75, 0.7);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  transition:
+    opacity 0.4s,
+    filter 0.4s;
+}
+.er-ce-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 3px;
+  min-width: 0;
+}
+.er-ce-el {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.7);
+  border: 1px solid var(--ec);
+  box-shadow: 0 0 6px var(--ec);
+}
+.er-root .er-ce-el img {
+  width: 14px;
+  height: 14px;
+}
+.er-ce-name {
+  font-family: var(--display);
+  font-size: 13px;
+  line-height: 1;
+  color: #f6ead6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px #000;
+}
+.er-ce-hp.er-bar {
+  height: 11px;
+}
+.er-ce-hp .er-num {
+  font-size: 9px;
+}
+.er-ce-mana {
+  position: relative;
+  height: 5px;
+  margin-top: 3px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(242, 198, 109, 0.25);
+  overflow: hidden;
+  transform-origin: 50% 50%;
+}
+.er-ce-mana > i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ec) 55%, #000), var(--ec));
+  transition: transform 0.35s ease;
+}
+.er-ce-mana.er-full {
+  box-shadow: 0 0 8px var(--ec);
+  animation: er-pulse 0.7s ease-in-out infinite alternate;
+}
+.er-ce-chips {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+.er-ce-chips span {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: #000b;
+  text-shadow: 0 1px 2px #000;
+}
+.er-ce-burn {
+  color: var(--ember);
+}
+.er-ce-rage {
+  color: #ff5a6a;
+}
+.er-ce.er-locked .er-ce-card {
+  outline: 2px dashed var(--gold);
+  outline-offset: 2px;
+}
+.er-ce.er-ce-casting .er-ce-card {
+  box-shadow: 0 0 16px var(--ec);
+}
+.er-ce.er-broken {
+  pointer-events: none;
+}
+.er-ce.er-broken .er-ce-card {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+/* open sky: the board's columns under a fallen enemy */
+.er-slots > .er-sky {
+  background: linear-gradient(180deg, rgba(143, 211, 255, 0.12), rgba(143, 211, 255, 0.02));
+}
+.er-clash .er-lockhint {
+  bottom: auto;
+  top: 54%;
+  z-index: 3;
+}
+/* hit numbers: strong and resisted */
+.er-float.er-f-strong {
+  color: var(--gold);
+  font-size: 34px;
+}
+.er-float.er-f-weak {
+  color: #a7a7a7;
+  font-size: 20px;
+}
+.er-float.er-f-tag-strong,
+.er-float.er-f-tag-weak,
+.er-float.er-f-sky {
+  font-family: var(--body);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.er-float.er-f-tag-strong {
+  color: var(--gold);
+}
+.er-float.er-f-tag-weak {
+  color: #9a9a9a;
+}
+/* Clash (2026-12-16, Hadar's screenshot): a big orange STRONG! in a dark outline, a plain grey WEAK */
+.er-clash .er-float.er-f-tag-strong {
+  font-family: var(--display);
+  font-size: 30px;
+  letter-spacing: 0.02em;
+  color: #ffb02e;
+  -webkit-text-stroke: 1.5px #4a1606;
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 0 #4a1606,
+    0 0 12px rgba(255, 110, 30, 0.85);
+}
+.er-clash .er-float.er-f-tag-weak {
+  font-family: var(--display);
+  font-size: 20px;
+  color: #c9c9c9;
+  -webkit-text-stroke: 1px #222;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 2px #000;
+}
+.er-clash .er-float.er-f-strong {
+  font-size: 40px;
+  color: #ffcf5a;
+  -webkit-text-stroke: 1.5px #4a1606;
+  paint-order: stroke fill;
+}
+.er-float.er-f-sky {
+  color: var(--frost);
+}
+/* the intro's element cycle */
+.er-card li .er-cycle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 70px;
+  gap: 1px;
+}
+.er-card li img.er-cyc {
+  width: 16px;
+  height: 16px;
+}
+.er-cyc-arr {
+  font-size: 10px;
+  color: var(--gold);
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-ce-body,
+  .er-ce-mana.er-full {
+    animation: none;
+  }
+}
+@media (max-height: 740px) {
+  .er-ce-card {
+    width: min(100%, 116px);
+    padding: 2px 4px 3px;
+  }
+  .er-ce-name {
+    font-size: 11px;
+  }
+}
+.er-card li:has(.er-cycle) {
+  grid-template-columns: 70px 1fr;
+}
+.er-clash .er-tools {
+  top: auto;
+  bottom: 8px;
+}
+/* Clash (board rules, 2026-12-16): turns until she attacks, in a small crimson seal */
+.er-ce-cd {
+  flex: none;
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-size: 13px;
+  line-height: 1;
+  color: #fff;
+  background: radial-gradient(circle at 40% 35%, #e2455a, #7a0f1f 75%);
+  border: 1px solid var(--bronze);
+}
+.er-ce-cd.er-soon {
+  box-shadow: 0 0 8px #ff5a5a;
+  animation: er-pulse 0.7s ease-in-out infinite alternate;
+}
+/* the cross rune and the shard glow gold, not lightning blue */
+.er-tile.er-ch-plus .er-zap,
+.er-tile.er-ch-shard .er-zap {
+  background: radial-gradient(circle, rgba(255, 220, 140, 0.55), transparent 70%);
+  box-shadow: 0 0 14px rgba(255, 200, 90, 0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-ce-cd.er-soon {
+    animation: none;
+  }
+}
+.er-tile.er-ch-plus img,
+.er-tile.er-ch-shard img {
+  filter: drop-shadow(0 0 5px rgba(255, 205, 110, 0.95)) drop-shadow(0 3px 3px rgba(0, 0, 0, 0.7));
+}
+/* the fading trail behind a flying rune (Clash) */
+.er-proj.er-ghost {
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(0.5px) brightness(1.3);
+}
+/* the coloured streak behind each attacking rune (2026-12-16, Hadar: "need more color faded trail on each attack") */
+.er-streak {
+  position: absolute;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: radial-gradient(circle, var(--c) 0%, color-mix(in srgb, var(--c) 45%, transparent) 40%, transparent 70%);
+}
+/* Clash (2026-12-16, Hadar's sprite sheets): animated cutouts on their stone bases, as in Empires & Puzzles, each
+   one's card under her base. Each is sized so her platform spans her columns ("make sure the size is by the size of
+   the platform"), unless the stage is too short for that. */
+.er-ce.er-ce-sp .er-ce-fig {
+  left: calc(50% - 50% / var(--sp-base, 1));
+  right: auto;
+  width: calc(100% / var(--sp-base, 1));
+  top: 0;
+  height: auto;
+  bottom: 40px;
+  container-type: size;
+}
+.er-ce.er-ce-sp .er-ce-body {
+  animation: none;
+  transform-origin: 50% 100%;
+}
+.er-ce.er-ce-sp .er-ce-card {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: min(100%, 140px);
+  margin: 0;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+.er-ce.er-ce-sp .er-ce-chips {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 2px;
+}
+.er-ce-sprite {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: min(100cqw, 100cqh * var(--sp-ar));
+  aspect-ratio: var(--sp-ar);
+  transform: translateX(-50%);
+  background-image: var(--sp-img);
+  background-repeat: no-repeat;
+  background-size: calc(var(--sp-c) * 100%) calc(var(--sp-r) * 100%);
+  animation:
+    er-sp-x calc(var(--sp-t) / var(--sp-r)) steps(var(--sp-c)) infinite,
+    er-sp-y var(--sp-t) steps(var(--sp-r)) infinite;
+}
+.er-ce-sprite.er-ce-still {
+  animation: none;
+}
+.er-ce-sprite.er-ce-img {
+  filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55));
+}
+.er-root .er-ce-body > .er-ce-sprite.er-ce-flash {
+  opacity: 0;
+}
+@keyframes er-sp-x {
+  to {
+    background-position-x: calc(100% * var(--sp-c) / (var(--sp-c) - 1));
+  }
+}
+@keyframes er-sp-y {
+  to {
+    background-position-y: calc(100% * var(--sp-r) / (var(--sp-r) - 1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-ce-sprite {
+    animation: none;
+  }
+}
+
+/* a painting behind the whole fight (2026-12-16, Hadar's moonlit hall): sharp, top-aligned, the stage left clear */
+.er-app.er-has-bg {
+  background:
+    var(--er-bg) 50% 0 / cover no-repeat,
+    var(--night);
+}
+.er-has-bg .er-stage .er-shade,
+.er-has-bg .er-stage .er-floor {
+  display: none;
+}
+
+/* Clash combo banner (2026-12-16, Hadar: "add a combo damage on each sequence"): COMBO 4 over ATTACK x1.3 */
+.er-clash .er-combo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: 50% 60%;
+  margin-top: -18px;
+}
+.er-cb-n {
+  font-family: var(--display);
+  font-size: 44px;
+  line-height: 0.9;
+  color: #ffd27a;
+  background: linear-gradient(180deg, #fff3c4 0%, #ffbf3c 45%, #e0601a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 1px #3a1405) drop-shadow(0 2px 0 #3a1405) drop-shadow(0 0 10px rgba(255, 120, 40, 0.8));
+}
+.er-cb-n small {
+  font-size: 26px;
+  margin-right: 4px;
+}
+.er-cb-x {
+  margin-top: 2px;
+  font-family: var(--display);
+  font-size: 17px;
+  letter-spacing: 0.04em;
+  color: #fff;
+  text-shadow:
+    0 0 2px #000,
+    0 2px 3px #000,
+    0 0 8px rgba(0, 0, 0, 0.8);
+}
+
+/* Clash hit effects (2026-12-16, Hadar: "look at the image and add these animations based on the attack type") */
+.er-beam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  mix-blend-mode: screen;
+  border-radius: 40% 40% 20% 20%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--c) 70%, transparent) 20%,
+    color-mix(in srgb, var(--c) 45%, transparent) 75%,
+    transparent 100%
+  );
+  filter: blur(3px);
+}
+.er-burst {
+  position: absolute;
+  left: -60px;
+  top: -60px;
+  width: 120px;
+  height: 120px;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #fff 0%, #fff6c8 16%, rgba(255, 200, 90, 0.7) 32%, transparent 60%),
+    repeating-conic-gradient(rgba(255, 240, 190, 0.85) 0deg 5deg, transparent 5deg 30deg);
+  -webkit-mask: radial-gradient(closest-side, #000 30%, transparent 100%);
+  mask: radial-gradient(closest-side, #000 30%, transparent 100%);
+}
+.er-ce-ring {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: 44px;
+  height: 32px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+  mix-blend-mode: screen;
+  border: 3px solid var(--ec);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ec) 55%, transparent), transparent);
+  box-shadow:
+    0 0 14px var(--ec),
+    inset 0 0 12px var(--ec);
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-beam,
+  .er-burst {
+    display: none;
+  }
+}
+
+/* Clash: each hero's own health on her card (2026-12-16, Hadar: "splitting the HP between the heroes") */
+.er-hc .er-hhp {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 61%;
+  height: 9%;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.75);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.9);
+}
+.er-hc .er-hhp i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: linear-gradient(180deg, #8ff07a, #2e9a3a);
+  transition: transform 0.35s ease;
+}
+.er-hc.er-low .er-hhp i {
+  background: linear-gradient(180deg, #ff8a6a, #b8282c);
+}
+.er-hc .er-hhp b {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.15;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+  font-variant-numeric: tabular-nums;
+}
+.er-hc.er-dead {
+  filter: grayscale(1) brightness(0.45);
+  cursor: default;
+  animation: none;
+}
+/* the combo multiplier, readable over the board (2026-12-16, Hadar: "cant see the damage multiplier") */
+.er-clash .er-combo {
+  padding: 4px 16px 6px;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(10, 5, 6, 0.85) 40%, rgba(10, 5, 6, 0) 75%);
+}
+.er-clash .er-cb-x {
+  margin-top: 3px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 22px;
+  color: #ffe08a;
+  background: rgba(60, 14, 6, 0.9);
+  border: 1px solid #ffb43c;
+  box-shadow: 0 0 10px rgba(255, 140, 40, 0.7);
+}
+
+/* Clash (2026-12-16, Hadar: "remove the full party hp bar - make the heroes icons a bit bigger to fit the board"):
+   each hero's own bar is on her card; the cards fill the board's width. Shield Wall's armor stays as a chip. */
+.er-clash .er-party-top {
+  height: 0;
+  justify-content: flex-end;
+  position: relative;
+  z-index: 3;
+}
+.er-clash .er-hero-name,
+.er-clash .er-hero-bar {
+  visibility: hidden;
+}
+.er-clash .er-hero-bar {
+  height: 0;
+}
+.er-clash .er-armor {
+  transform: translateY(-14px);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+}
+.er-clash .er-party {
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 auto;
+  max-width: 100%;
+}
+.er-clash .er-hc .er-nm {
+  font-size: 14px;
+}
+.er-clash .er-hc .er-pw {
+  font-size: 9px;
+}
+/* ready: flames of her own colour lick up around the card, in place of the pulse (Hadar: "make a burning effect
+   around them instead of growing in size. each flames by the hero own color") */
+.er-clash .er-hc.er-ready {
+  animation: none;
+  filter: drop-shadow(0 0 6px var(--hc));
+}
+.er-clash .er-hc::before,
+.er-clash .er-hc::after {
+  content: '';
+  position: absolute;
+  left: -18%;
+  right: -18%;
+  top: -14%;
+  bottom: -5%;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  border-radius: 40% 40% 18% 18% / 50% 50% 12% 12%;
+  background:
+    radial-gradient(18% 40% at 20% 75%, #fff8 0%, transparent 70%),
+    radial-gradient(16% 46% at 50% 70%, #fff9 0%, transparent 70%),
+    radial-gradient(18% 40% at 80% 75%, #fff8 0%, transparent 70%),
+    radial-gradient(
+      60% 70% at 50% 85%,
+      var(--hc) 0%,
+      color-mix(in srgb, var(--hc) 60%, transparent) 45%,
+      transparent 75%
+    ),
+    repeating-linear-gradient(90deg, var(--hc) 0 9%, color-mix(in srgb, var(--hc2) 70%, transparent) 9% 18%);
+  -webkit-mask: radial-gradient(70% 62% at 50% 60%, #000 55%, transparent 100%);
+  mask: radial-gradient(70% 62% at 50% 60%, #000 55%, transparent 100%);
+  filter: blur(3px);
+  mix-blend-mode: screen;
+}
+.er-clash .er-hc.er-ready::before {
+  opacity: 0.95;
+  animation: er-flame-a 0.42s ease-in-out infinite alternate;
+}
+.er-clash .er-hc.er-ready::after {
+  opacity: 0.95;
+  left: -6%;
+  right: -6%;
+  top: -26%;
+  bottom: 90%;
+  border-radius: 0;
+  filter: blur(1.5px);
+  /* tongues of flame licking up over the card's top */
+  background:
+    radial-gradient(9% 60% at 8% 100%, var(--hc) 0%, transparent 70%),
+    radial-gradient(8% 75% at 24% 100%, #fff6 0%, var(--hc) 25%, transparent 70%),
+    radial-gradient(10% 90% at 42% 100%, var(--hc) 0%, transparent 70%),
+    radial-gradient(8% 70% at 58% 100%, #fff6 0%, var(--hc) 25%, transparent 70%),
+    radial-gradient(10% 85% at 76% 100%, var(--hc) 0%, transparent 70%),
+    radial-gradient(9% 60% at 93% 100%, var(--hc) 0%, transparent 70%);
+  -webkit-mask: none;
+  mask: none;
+  animation: er-flame-b 0.31s ease-in-out infinite alternate;
+}
+@keyframes er-flame-a {
+  from {
+    transform: scale(1, 0.94) skewX(-3deg);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.04, 1.06) skewX(3deg);
+    opacity: 1;
+  }
+}
+@keyframes er-flame-b {
+  from {
+    transform: scale(0.96, 1.08) skewX(4deg) translateY(2px);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.02, 0.92) skewX(-4deg) translateY(-3px);
+    opacity: 0.85;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-clash .er-hc.er-ready::before,
+  .er-clash .er-hc.er-ready::after {
+    animation: none;
+  }
+}
+/* the combo word, louder (Hadar: "add more color to the word ... replace with COMBO") */
+.er-clash .er-cb-n small {
+  font-size: 30px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.er-clash .er-cb-n {
+  font-size: 50px;
+  background: none;
+  -webkit-text-fill-color: #ffd84a;
+  color: #ffd84a;
+  -webkit-text-stroke: 2px #5a1204;
+  paint-order: stroke fill;
+  filter: none;
+  text-shadow:
+    0 3px 0 #5a1204,
+    0 0 12px rgba(255, 120, 30, 1),
+    0 0 26px rgba(255, 60, 20, 0.8);
+}
+.er-clash .er-cb-n small {
+  -webkit-text-fill-color: #ff9a2e;
+  color: #ff9a2e;
+}
+
+/* Clash: an enemy's attack in flight (2026-12-16, Hadar: "try to improve animations") */
+.er-proj.er-bolt {
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px rgba(255, 80, 60, 0.9));
+}
+
+/* Clash: the boss's armor (2026-12-16, Hadar: "add this armor for the boss ... as you hit it it shatters and then you
+   hit her"): a violet bar over her health, and the pieces she wears, each shattering once through its strip */
+.er-ce-arm {
+  position: relative;
+  height: 8px;
+  margin-bottom: 2px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 0 0 1px rgba(200, 150, 255, 0.45);
+}
+.er-ce-arm i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  background: linear-gradient(180deg, #e2c8ff, #8a4ad8 55%, #4a1c86);
+  transition: transform 0.35s ease;
+}
+.er-ce-arm .er-num {
+  position: relative;
+  display: block;
+  text-align: center;
+  font-size: 7px;
+  line-height: 8px;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+}
+.er-ce-arm.er-gone {
+  opacity: 0.35;
+}
+/* a pip for each armor piece still on her */
+.er-ce-arm .er-ce-pips {
+  position: absolute;
+  right: 2px;
+  top: 0;
+  font-size: 6px;
+  line-height: 8px;
+  letter-spacing: -0.5px;
+  color: #f1e2ff;
+  text-shadow: 0 1px 2px #000;
+}
+.er-ce-armor-pc {
+  position: absolute;
+  background-repeat: no-repeat;
+  background-size: calc(var(--n) * 100%) 100%;
+  background-position: 0 0;
+  pointer-events: none;
+}
+.er-ce-armor-pc.er-shatter {
+  animation: er-shatter 0.6s steps(calc(var(--n) - 1)) forwards;
+}
+@keyframes er-shatter {
+  to {
+    background-position: 100% 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .er-ce-armor-pc.er-shatter {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+/* Clash: the small "Skip to boss" button, during the first wave only */
+.er-skip-btn {
+  position: absolute;
+  top: 8px;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  z-index: 4;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 198, 109, 0.5);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+  font:
+    700 11px/1.2 'Alegreya Sans',
+    sans-serif;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.er-wave2 .er-skip-btn {
+  display: none;
+}
+
+/* Clash: the armor break's darkness around the piece */
+.er-sh-vig {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--x) var(--y), transparent 0, transparent 60px, rgba(0, 0, 0, 0.8) 220px);
+}
+/* the hit numbers and rune beams hang, frozen, while it plays: out of the way */
+.er-sh-on .er-float,
+.er-sh-on .er-beam {
+  visibility: hidden;
+}
+
 /* ---------- comic panel cut-in (a clip mid-fight, 2026-12-17) ---------- */
 .er-comic {
   position: absolute;
