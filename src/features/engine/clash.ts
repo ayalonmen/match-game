@@ -149,7 +149,15 @@ export interface EnemySprite {
    * Her armor pieces, worn over the sprite, in the order they break (one for each of her `armor` healths): each a strip of `frames`
    * shatter frames (the first intact) and its box over the sprite frame, in percent [left, top, width, height].
    */
-  armor?: { src: string; frames: number; box: [number, number, number, number] }[];
+  armor?: {
+    src: string;
+    frames: number;
+    box: [number, number, number, number];
+    /** Its name, shown as it breaks. */
+    name?: string;
+    /** Where the intact piece sits in its box, in percent [x, y] (default the middle): the camera aims there. */
+    at?: [number, number];
+  }[];
 }
 
 export interface ClashRules {
@@ -314,7 +322,11 @@ export function chargeAfterTurn(charge: number, tiles: number, C: ClashRules): n
  * A hit on an enemy. While she has armor, the hit lands on her outermost piece left (the first above 0); a blow that
  * breaks it is spent on it. With no armor left it goes to her health. `broke` is the index of the piece it broke, or -1.
  */
-export function soak(armor: readonly number[], hp: number, dmg: number): { armor: number[]; hp: number; broke: number } {
+export function soak(
+  armor: readonly number[],
+  hp: number,
+  dmg: number,
+): { armor: number[]; hp: number; broke: number } {
   const i = armor.findIndex((a) => a > 0);
   if (i < 0) return { armor: [...armor], hp: Math.max(0, hp - dmg), broke: -1 };
   const next = [...armor];

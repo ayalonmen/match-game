@@ -36,11 +36,11 @@ const clashEnemies: [EnemyDef, EnemyDef, EnemyDef] = [
       base: 0.6,
       // Hadar's armor sheets, in the order they break (one for each of her armor healths in the engine)
       armor: [
-        { src: pauldron, frames: 7, box: [36.74, 21.95, 13.23, 32.78] },
-        { src: swordVambrace, frames: 7, box: [32.29, 32.33, 12.08, 33.67] },
-        { src: hipVambrace, frames: 7, box: [52.21, 30.82, 12.95, 33.12] },
-        { src: skirt, frames: 7, box: [36.07, 37.35, 31.36, 48.71] },
-        { src: breastplate, frames: 7, box: [37.25, 22.56, 24.25, 50.5] },
+        { src: pauldron, at: [51, 12], name: 'Pauldron', frames: 7, box: [36.74, 21.95, 13.23, 32.78] },
+        { src: swordVambrace, at: [53.5, 17.8], name: 'Vambrace', frames: 7, box: [32.29, 32.33, 12.08, 33.67] },
+        { src: hipVambrace, at: [58.1, 13.9], name: 'Vambrace', frames: 7, box: [52.21, 30.82, 12.95, 33.12] },
+        { src: skirt, at: [49, 23.3], name: 'Plated skirt', frames: 7, box: [36.07, 37.35, 31.36, 48.71] },
+        { src: breastplate, at: [54.5, 21.6], name: 'Breastplate', frames: 7, box: [37.25, 22.56, 24.25, 50.5] },
       ],
     },
   },
@@ -60,6 +60,7 @@ export function App() {
         tutorial={!q.has('notut')}
         devTools={q.has('dev')}
         skipToBoss
+        shatterStyle={(q.get('shatter') ?? undefined) as 'focus' | 'cinema' | 'torn' | undefined}
         members={q.has('party') ? (q.get('party')!.split(',').filter(Boolean) as HeroId[]) : undefined}
         onEnd={(r) => console.info('[ember-runes] fight over', r)}
         handleRef={(h) => ((window as unknown as { __er: unknown }).__er = h?.debug)}

@@ -199,7 +199,13 @@
   z-index: 3;
 }
 .er-stage.er-has-fig .er-shade {
-  background: linear-gradient(180deg, rgba(18, 12, 13, 0.6) 0%, rgba(18, 12, 13, 0) 34%, rgba(18, 12, 13, 0) 70%, rgba(18, 12, 13, 0.6) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(18, 12, 13, 0.6) 0%,
+    rgba(18, 12, 13, 0) 34%,
+    rgba(18, 12, 13, 0) 70%,
+    rgba(18, 12, 13, 0.6) 100%
+  );
 }
 .er-bossbar {
   position: absolute;
@@ -249,7 +255,15 @@
   right: 0;
   top: 4px;
   height: 2px;
-  background: linear-gradient(90deg, rgba(242, 198, 109, 0.95), rgba(242, 198, 109, 0.95) 40%, transparent 41%, transparent 59%, rgba(242, 198, 109, 0.95) 60%, transparent);
+  background: linear-gradient(
+    90deg,
+    rgba(242, 198, 109, 0.95),
+    rgba(242, 198, 109, 0.95) 40%,
+    transparent 41%,
+    transparent 59%,
+    rgba(242, 198, 109, 0.95) 60%,
+    transparent
+  );
 }
 .er-flourish i {
   position: absolute;
@@ -2110,7 +2124,9 @@ div.er-ce-flash:not(.er-ce-sprite) {
 
 /* a painting behind the whole fight (2026-12-16, Hadar's moonlit hall): sharp, top-aligned, the stage left clear */
 .er-app.er-has-bg {
-  background: var(--er-bg) 50% 0 / cover no-repeat, var(--night);
+  background:
+    var(--er-bg) 50% 0 / cover no-repeat,
+    var(--night);
 }
 .er-has-bg .er-stage .er-shade,
 .er-has-bg .er-stage .er-floor {
@@ -2320,7 +2336,12 @@ div.er-ce-flash:not(.er-ce-sprite) {
     radial-gradient(18% 40% at 20% 75%, #fff8 0%, transparent 70%),
     radial-gradient(16% 46% at 50% 70%, #fff9 0%, transparent 70%),
     radial-gradient(18% 40% at 80% 75%, #fff8 0%, transparent 70%),
-    radial-gradient(60% 70% at 50% 85%, var(--hc) 0%, color-mix(in srgb, var(--hc) 60%, transparent) 45%, transparent 75%),
+    radial-gradient(
+      60% 70% at 50% 85%,
+      var(--hc) 0%,
+      color-mix(in srgb, var(--hc) 60%, transparent) 45%,
+      transparent 75%
+    ),
     repeating-linear-gradient(90deg, var(--hc) 0 9%, color-mix(in srgb, var(--hc2) 70%, transparent) 9% 18%);
   -webkit-mask: radial-gradient(70% 62% at 50% 60%, #000 55%, transparent 100%);
   mask: radial-gradient(70% 62% at 50% 60%, #000 55%, transparent 100%);
@@ -2483,10 +2504,87 @@ div.er-ce-flash:not(.er-ce-sprite) {
   border: 1px solid rgba(242, 198, 109, 0.5);
   background: rgba(0, 0, 0, 0.55);
   color: var(--ink);
-  font: 700 11px/1.2 'Alegreya Sans', sans-serif;
+  font:
+    700 11px/1.2 'Alegreya Sans',
+    sans-serif;
   letter-spacing: 0.03em;
   cursor: pointer;
 }
 .er-wave2 .er-skip-btn {
   display: none;
+}
+
+/* Clash preview: the longer armor breaks */
+.er-sh-vig {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--x) var(--y), transparent 0, transparent 60px, rgba(0, 0, 0, 0.8) 220px);
+}
+.er-sh-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11%;
+  z-index: 31;
+  background: #000;
+  pointer-events: none;
+}
+.er-sh-top {
+  top: 0;
+  transform-origin: 50% 0;
+}
+.er-sh-bot {
+  bottom: 0;
+  transform-origin: 50% 100%;
+}
+.er-sh-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 13%;
+  z-index: 32;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+}
+.er-sh-card b {
+  display: block;
+  font:
+    400 34px/1 'IM Fell English SC',
+    serif;
+  color: #ffe1a0;
+  letter-spacing: 0.06em;
+  text-shadow:
+    0 0 14px rgba(190, 110, 255, 0.9),
+    0 2px 4px #000;
+}
+.er-sh-card span {
+  display: block;
+  margin-top: 4px;
+  font:
+    800 13px/1 'Alegreya Sans',
+    sans-serif;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: #e7c9ff;
+  text-shadow: 0 1px 3px #000;
+}
+.er-sh-clone {
+  z-index: 33;
+  pointer-events: none;
+}
+.er-sh-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 34;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+/* the hit numbers hang, frozen, while it plays: out of the way */
+.er-sh-on .er-float {
+  visibility: hidden;
 }
