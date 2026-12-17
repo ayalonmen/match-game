@@ -298,6 +298,15 @@ interface Orb {
   col: string;
   seed: number;
 }
+/** A fading copy of a flying rune (its trail), drawn on the particle canvas. */
+interface Ghost {
+  img: HTMLImageElement;
+  x: number;
+  y: number;
+  size: number;
+  life: number;
+  decay: number;
+}
 interface Arrow {
   t: number;
   big: boolean;
@@ -687,14 +696,31 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const FIELDED = { has: (t: Rune) => (CL ? HEROES.some((h) => h.rune === t && up(h)) : FIELDED_ALL.has(t)) };
   /** Clash: the board drops upward. */
   const UP = !!CL;
+  /**
+   * Boxes read once per frame (2026-12-17, laggy hits): every rune in a volley asked the app, board and stage for
+   * their boxes again, and each ask after a DOM change forced a layout. Within one frame they don't change (a shake
+   * moves the app and everything in it alike, and all points here are relative to the app).
+   */
+  const rectCache = new Map<Element, DOMRect>();
+  let rectFrame = -1;
+  function rectOf(el: Element): DOMRect {
+    const f = gsap.ticker.frame;
+    if (f !== rectFrame) {
+      rectFrame = f;
+      rectCache.clear();
+    }
+    let r = rectCache.get(el);
+    if (!r) rectCache.set(el, (r = el.getBoundingClientRect()));
+    return r;
+  }
   function appXY(el: Element): [number, number] {
-    const a = app.getBoundingClientRect(),
+    const a = rectOf(app),
       b = el.getBoundingClientRect();
     return [b.left - a.left + b.width / 2, b.top - a.top + b.height / 2];
   }
   function cellXY(r: number, c: number): [number, number] {
-    const a = app.getBoundingClientRect(),
-      b = board.getBoundingClientRect();
+    const a = rectOf(app),
+      b = rectOf(board);
     return [b.left - a.left + (c + 0.5) * s, b.top - a.top + (r + 0.5) * s];
   }
 
@@ -989,17 +1015,17 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   function foeXY(k: Zone): [number, number] {
     if (CL) {
       // the upper body of the figure
-      const a = app.getBoundingClientRect(),
+      const a = rectOf(app),
         b = (pods[k].querySelector('.er-ce-sprite') ?? pods[k].querySelector('.er-ce-body')!).getBoundingClientRect(),
-        st = stage.getBoundingClientRect();
+        st = rectOf(stage);
       return [b.left + b.width / 2 - a.left, Math.min(b.top + b.height * 0.4, st.bottom - 30) - a.top];
     }
     return k === 'vexa' ? appXY(pods.vexa) : appXY(pods[k].querySelector('.er-stone')!);
   }
   /** Above a column, at the top of the stage: where open-sky light flies off. */
   function skyXY(c: number): [number, number] {
-    const a = app.getBoundingClientRect(),
-      st = stage.getBoundingClientRect();
+    const a = rectOf(app),
+      st = rectOf(stage);
     return [cellXY(0, c)[0], st.top - a.top + 10];
   }
   const liveFoe = (k: Zone) => S.foes[S.foes[k].alive ? k : 'vexa'];
@@ -1070,17 +1096,20 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     el.style.cssText = `--sp-img:url('${esc(mv.src)}');--sp-c:${cols};--sp-r:${rows};--sp-ar:${mv.aspect ?? (idle.style.getPropertyValue('--sp-ar') || 1)};--sp-t:${(ms / 1000).toFixed(3)}s`;
     idle.after(el);
     idle.style.visibility = 'hidden';
-    later(() => {
-      if (which === 'falls') {
-        // her last frame holds while she fades
-        el.style.animation = 'none';
-        el.style.backgroundPosition = `${cols > 1 ? 100 : 0}% ${rows > 1 ? 100 : 0}%`;
-        return;
-      }
-      if (!el.isConnected) return;
-      el.remove();
-      idle.style.visibility = '';
-    }, ms - 1000 / fps / 2);
+    later(
+      () => {
+        if (which === 'falls') {
+          // her last frame holds while she fades
+          el.style.animation = 'none';
+          el.style.backgroundPosition = `${cols > 1 ? 100 : 0}% ${rows > 1 ? 100 : 0}%`;
+          return;
+        }
+        if (!el.isConnected) return;
+        el.remove();
+        idle.style.visibility = '';
+      },
+      ms - 1000 / fps / 2,
+    );
     return ms;
   }
 
@@ -1448,31 +1477,35 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           dy = dest[1] + (Math.random() * 30 - 15);
         const d0 = flights.length * 0.05;
         gsap.to(p, { rotation: 540, duration: 0.5, delay: d0 * 0.4, ease: 'power2.in' });
+        const fx0 = num(gsap.getProperty(p, 'x')),
+          fy0 = num(gsap.getProperty(p, 'y'));
+        const fl = gsap.to(p, {
+          x: dx,
+          y: dy,
+          rotation: '+=1080',
+          duration: 0.42 + Math.random() * 0.12,
+          ease: 'power3.in',
+          delay: 0.5 + d0,
+          onUpdate: () => {
+            const k = Math.min(1, fl.ratio),
+              qx = fx0 + (dx - fx0) * k,
+              qy = fy0 + (dy - fy0) * k;
+            for (let j = 0; j < 2; j++)
+              emit({
+                x: qx,
+                y: qy,
+                vx: Math.random() - 0.5,
+                vy: Math.random() - 0.5,
+                drag: 0.92,
+                decay: 0.06,
+                size: 3 + Math.random() * 4,
+                col: STEEL[rnd(3)],
+              });
+            if (CL) afterimage(t, qx, qy, 1, TRAIL.blade);
+          },
+        });
         flights.push(
-          tw(p, {
-            x: dx,
-            y: dy,
-            rotation: '+=1080',
-            duration: 0.42 + Math.random() * 0.12,
-            ease: 'power3.in',
-            delay: 0.5 + d0,
-            onUpdate: () => {
-              const qx = num(gsap.getProperty(p, 'x')),
-                qy = num(gsap.getProperty(p, 'y'));
-              for (let j = 0; j < 2; j++)
-                emit({
-                  x: qx,
-                  y: qy,
-                  vx: Math.random() - 0.5,
-                  vy: Math.random() - 0.5,
-                  drag: 0.92,
-                  decay: 0.06,
-                  size: 3 + Math.random() * 4,
-                  col: STEEL[rnd(3)],
-                });
-              if (CL) afterimage(IMG[t], qx, qy, 1, TRAIL.blade);
-            },
-          }).then(() => {
+          new Promise<void>((r) => fl.eventCallback('onComplete', () => (dead ? undefined : r()))).then(() => {
             p.remove();
             sparks(dx, dy, 14);
             tone(1200 + rnd(400), 0.05, 'square', 0.03);
@@ -1773,30 +1806,32 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       gsap.set(p, { x, y, scale: 0.9 });
       const tc = COL[t],
         i = flights.length;
+      // where it is comes from the tween's own progress (asking GSAP for x, y and scale each frame was slow)
+      const fl = gsap.to(p, {
+        x: tx,
+        y: ty,
+        scale: 0.55,
+        duration: 0.26 + (y - ty) / 2600,
+        delay: i * 0.028,
+        ease: 'power2.in',
+        onUpdate: () => {
+          const qx = x + (tx - x) * fl.ratio,
+            qy = y + (ty - y) * fl.ratio;
+          emit({
+            x: qx,
+            y: qy,
+            vx: Math.random() - 0.5,
+            vy: 0.8 + Math.random() * 0.6,
+            drag: 0.9,
+            decay: 0.07,
+            size: 2 + Math.random() * 3,
+            col: tc[rnd(tc.length)],
+          });
+          afterimage(t, qx, qy, 0.9 - 0.35 * fl.ratio, TRAIL[t]);
+        },
+      });
       flights.push(
-        tw(p, {
-          x: tx,
-          y: ty,
-          scale: 0.55,
-          duration: 0.26 + (y - ty) / 2600,
-          delay: i * 0.028,
-          ease: 'power2.in',
-          onUpdate: () => {
-            const qx = num(gsap.getProperty(p, 'x')),
-              qy = num(gsap.getProperty(p, 'y'));
-            emit({
-              x: qx,
-              y: qy,
-              vx: Math.random() - 0.5,
-              vy: 0.8 + Math.random() * 0.6,
-              drag: 0.9,
-              decay: 0.07,
-              size: 2 + Math.random() * 3,
-              col: tc[rnd(tc.length)],
-            });
-            afterimage(IMG[t], qx, qy, num(gsap.getProperty(p, 'scale')), TRAIL[t]);
-          },
-        }).then(() => {
+        new Promise<void>((r) => fl.eventCallback('onComplete', () => (dead ? undefined : r()))).then(() => {
           p.remove();
           if (open) ring(tx, ty, tc[0], 2, 5);
           else {
@@ -1874,24 +1909,17 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       onComplete: () => d.remove(),
     });
   }
-  function afterimage(src: string, x: number, y: number, scale: number, col?: string) {
+  /**
+   * Drawn on the particle canvas since 2026-12-17 (laggy hits): as DOM, each streak and ghost was its own blended,
+   * blurred element, up to ~120 of them on one volley, and the compositor spent most of each frame on them.
+   */
+  function afterimage(t: Rune | 'skull', x: number, y: number, scale: number, col?: string) {
     if (reduce) return;
     // a soft streak in the rune's colour, every frame (Hadar: "need more color faded trail on each attack")
-    if (col) {
-      const d = document.createElement('div');
-      d.className = 'er-streak';
-      d.style.setProperty('--c', col);
-      fx.appendChild(d);
-      gsap.set(d, { x, y, scale: scale * 1.1, opacity: 0.85 });
-      gsap.to(d, { opacity: 0, scale: scale * 0.35, duration: 0.55, ease: 'power1.out', onComplete: () => d.remove() });
-    }
+    if (col) emit({ x, y, size: 20 * scale, decay: 0.045, drag: 1, col });
     if (trailTick++ % 2) return;
-    const g = document.createElement('img');
-    g.className = 'er-proj er-ghost';
-    g.src = src;
-    fx.appendChild(g);
-    gsap.set(g, { x, y, scale, opacity: 0.55 });
-    gsap.to(g, { opacity: 0, scale: scale * 0.6, duration: 0.32, ease: 'power1.out', onComplete: () => g.remove() });
+    ghosts.push({ img: runeImg(t), x, y, size: 40 * scale, life: 1, decay: 0.05 });
+    kick();
   }
   /** Clash: the cards a rune charges light up, sparks of its colour rising off them (more for open sky). */
   function glowCards(t: Rune, big: boolean) {
@@ -2198,7 +2226,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           qx = u * u * x0 + 2 * u * t * cx + t * t * x1,
           qy = u * u * y0 + 2 * u * t * cy + t * t * y1;
         gsap.set(p, { x: qx, y: qy, rotation: t * 540 });
-        afterimage(IMG[el], qx, qy, sc, TRAIL[el]);
+        afterimage(el, qx, qy, sc, TRAIL[el]);
       },
     }).then(() => {
       p.remove();
@@ -2972,6 +3000,18 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     raf = 0;
   const arrows: Arrow[] = [],
     orbs: Orb[] = [];
+  let ghosts: Ghost[] = [];
+  /** The rune pictures as images, for the trails drawn on the canvas. */
+  const runeImgs: Partial<Record<Rune | 'skull', HTMLImageElement>> = {};
+  function runeImg(t: Rune | 'skull') {
+    let im = runeImgs[t];
+    if (!im) {
+      im = new Image();
+      im.src = IMG[t];
+      runeImgs[t] = im;
+    }
+    return im;
+  }
   const sprites: Record<string, HTMLCanvasElement> = {};
   function sprite(col: string) {
     if (sprites[col]) return sprites[col];
@@ -2986,10 +3026,15 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     g.fillRect(0, 0, 64, 64);
     return (sprites[col] = c);
   }
+  // the app's size, read when it changes (the particle loop asked for it every frame, a forced layout each time)
+  let pW = 0,
+    pH = 0;
   function sizeP() {
     const d = Math.min(2, devicePixelRatio || 1);
-    pc.width = app.clientWidth * d;
-    pc.height = app.clientHeight * d;
+    pW = app.clientWidth;
+    pH = app.clientHeight;
+    pc.width = pW * d;
+    pc.height = pH * d;
     px.setTransform(d, 0, 0, d, 0, 0);
   }
   function emit(p: Partial<Particle> & { x: number; y: number }) {
@@ -3015,8 +3060,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   function loop() {
     if (dead) return;
-    const W = app.clientWidth,
-      H = app.clientHeight;
+    const W = pW,
+      H = pH;
     px.clearRect(0, 0, W, H);
     px.globalCompositeOperation = 'lighter';
     for (const w of washes) {
@@ -3141,6 +3186,16 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       px.globalAlpha = 1;
       px.drawImage(sprite('rgba(255,200,90,1)'), hx - z / 2, hy - z / 2, z, z);
     }
+    for (const g of ghosts) {
+      // a fading copy of a flying rune, left where it was
+      g.life -= g.decay;
+      if (g.life <= 0 || !g.img.complete || !g.img.naturalWidth) continue;
+      const z = g.size * (0.6 + 0.4 * g.life);
+      px.globalAlpha = 0.55 * g.life;
+      px.drawImage(g.img, g.x - z / 2, g.y - z / 2, z, z);
+    }
+    px.globalAlpha = 1;
+    ghosts = ghosts.filter((g) => g.life > 0);
     for (const p of parts) {
       p.vx *= p.drag;
       p.vy = p.vy * p.drag + p.grav;
@@ -3163,7 +3218,16 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
     px.globalAlpha = 1;
     parts = parts.filter((p) => p.life > 0);
-    if (parts.length || arrows.length || slashes.length || walls.length || orbs.length || bolts.length || washes.length)
+    if (
+      parts.length ||
+      arrows.length ||
+      slashes.length ||
+      walls.length ||
+      orbs.length ||
+      bolts.length ||
+      washes.length ||
+      ghosts.length
+    )
       raf = requestAnimationFrame(loop);
     else {
       pRun = false;
@@ -3942,7 +4006,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   let flameTick = 0;
   function burnReady() {
     if (dead || !CL || reduce || !S || flameTick++ % 3) return;
-    const a = app.getBoundingClientRect();
+    // no box reads unless a hero is ready (this ran every third frame, forcing a layout each time)
+    if (!HEROES.some((h) => S.charge[h.id] >= 100 && up(h))) return;
+    const a = rectOf(app);
     for (const h of HEROES) {
       if (S.charge[h.id] < 100 || !up(h)) continue;
       const b = heroCard(h.id).getBoundingClientRect(),
@@ -4370,6 +4436,23 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => (layout(), sizeP())) : null;
   ro?.observe(root);
   sizeP();
+  // Her move sheets and armor strips are decoded now, not on the first hit (2026-12-17, laggy hits: a sheet is a
+  // 2000px picture, and decoding one as the blow lands held the frame).
+  const warm: HTMLImageElement[] = [];
+  for (const e of CL?.enemies ?? []) {
+    const srcs = [
+      ...Object.values(e.sprite?.moves ?? {}).map((m) => m?.src),
+      ...(e.sprite?.armor ?? []).map((a) => a.src),
+    ];
+    for (const src of srcs) {
+      if (!src) continue;
+      const im = new Image();
+      im.src = src;
+      im.decode?.().catch(() => undefined);
+      warm.push(im);
+    }
+  }
+  for (const t of Object.keys(IMG) as (Rune | 'skull')[]) runeImg(t);
   /* ---------- the enemy card: her art at once, her lines once the host's entrance has broken the story open ---------- */
   function foeCard(done: () => void) {
     const card = $('.er-foe'),
