@@ -69,6 +69,11 @@ export interface RuneBattleProps {
   /** Clash: a small "Skip to boss" button during the first wave (2026-12-17, Hadar: "add a small skip button to get to
    * boss fight"). */
   skipToBoss?: boolean;
+  /**
+   * Clash test bench (2026-12-17, Ayalon): only this enemy on the board, she never attacks, and a panel of buttons
+   * plays her moves (idle, hit, attack, falls) and takes her to each phase mark, playing the change.
+   */
+  testEnemy?: 'left' | 'boss' | 'right';
   /** No sound (follow the host's own sound setting). */
   muted?: boolean;
   /**
@@ -185,6 +190,7 @@ export function RuneBattle(props: RuneBattleProps) {
     mustWin,
     devTools,
     skipToBoss,
+    testEnemy: props.testEnemy,
     muted,
     hasContinue,
     ownArt: props.enemyImage !== undefined,
@@ -222,6 +228,7 @@ export function RuneBattle(props: RuneBattleProps) {
       introSub: s.introSub ?? `Fight ${s.enemyName}`,
       devTools: !!s.devTools,
       skipToBoss: !!s.skipToBoss,
+      testEnemy: s.testEnemy === 'boss' ? 'vexa' : s.testEnemy,
       muted: !!s.muted,
       d10Damage: s.d10Damage,
       d20Fates: s.d20Fates,

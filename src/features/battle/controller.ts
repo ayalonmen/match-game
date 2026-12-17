@@ -142,6 +142,8 @@ export interface ControllerOptions {
   devTools: boolean;
   /** Clash: a small "Skip to boss" button during the first wave. */
   skipToBoss?: boolean;
+  /** Clash test bench: only this enemy, no enemy turns, buttons for her moves and phases. */
+  testEnemy?: Zone;
   allowRetry: boolean;
   mustWin: boolean;
   /** When set, the end card offers Continue. */
@@ -409,6 +411,23 @@ function mountComic(app: HTMLElement, c: ComicPanel) {
 }
 
 /** Clash: three enemies over the board, each with its card (name, element, health, charge) over its figure. */
+/** The test bench's buttons (2026-12-17, Ayalon: "a test mode to check only the mode changes for a boss and the new
+ * animations"): her moves, and a button per phase that drops her health to its mark and plays the change. */
+function testPanel(e: EnemyDef) {
+  const marks = phaseOrder(e.phases);
+  const mv = (id: EnemyMove | 'idle', label: string) => `<button type="button" data-test-move="${id}">${label}</button>`;
+  return `<div class="er-test" role="group" aria-label="Test ${esc(e.name)}">
+    <div class="er-test-h"><b>TEST</b> <span class="er-test-name">${esc(e.name)}</span><span class="er-test-hp"></span></div>
+    <div class="er-test-row"><span>Moves</span>${mv('idle', 'Idle')}${mv('hit', 'Hit')}${mv('attack', 'Attack')}${mv('falls', 'Falls')}</div>
+    <div class="er-test-row"><span>Phases</span><button type="button" data-test-phase="0">Start · 100%</button>${marks
+      .map(
+        (p, i) =>
+          `<button type="button" data-test-phase="${i + 1}">${Math.round(p.at * 100)}% · ${esc(p.name ?? `Phase ${i + 2}`)}</button>`,
+      )
+      .join('')}</div>
+  </div>`;
+}
+
 function clashStage(o: ControllerOptions, CL: ClashRules) {
   const one = (e: EnemyDef, k: Zone) => {
     const art = e.figure ?? e.portrait;
@@ -462,7 +481,8 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
     <div class="er-bossbar" hidden></div>
     <div class="er-cx">${one(CL.enemies[0], 'left')}${one(CL.enemies[1], 'vexa')}${one(CL.enemies[2], 'right')}</div>
     ${o.devTools ? '<div class="er-tools"><button class="er-charge-btn" aria-label="Charge the whole party (test)" title="Charge the party (test)">⚡</button><button class="er-restart-btn" aria-label="Restart fight">↻</button></div>' : ''}
-    ${o.skipToBoss ? '<button class="er-skip-btn" aria-label="Skip to the boss fight">Skip to boss ⏭</button>' : ''}
+    ${o.skipToBoss && !o.testEnemy ? '<button class="er-skip-btn" aria-label="Skip to the boss fight">Skip to boss ⏭</button>' : ''}
+    ${o.testEnemy ? testPanel(CL.enemies[ZONES.indexOf(o.testEnemy)]) : ''}
     <div class="er-lockhint">Tap an enemy to aim your heroes' powers at her</div>`;
 }
 
@@ -552,6 +572,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const app = $('.er-app'),
     stage = $('.er-stage'),
     FIG = !!o.enemyFigure && !CL,
+    TEST = CL ? o.testEnemy : undefined,
     boss = CL ? $('.er-ce[data-foe=vexa] .er-ce-body') : FIG ? $('.er-fig') : $('.er-boss'),
     bossFlash = CL ? $('.er-ce[data-foe=vexa] .er-ce-flash') : FIG ? $('.er-fig-flash') : $('.er-boss-flash'),
     figImg = FIG ? $<HTMLImageElement>('.er-fig-img') : null,
@@ -615,7 +636,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       : (o.comicPanel.when ?? 'boss');
   /** Queue the panel for this moment (it plays at the next pause for banners, before them). */
   const cueComic = (m: ComicMoment) => {
-    if (comicWhen !== m || comicShown) return false;
+    if (comicWhen !== m || comicShown || TEST) return false;
     comicShown = comicDue = true;
     return true;
   };
@@ -1176,6 +1197,19 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       gsap.to(body, { filter: 'none', scale: 1, duration: 0.45, ease: 'power2.out' });
       if (ms) await wait(ms);
     }
+    becomePhase(k, n);
+    const def = f.def!;
+    if (!reduce && body) gsap.fromTo(body, { scale: 1.12 }, { scale: 1, duration: 0.5, ease: 'back.out(2)' });
+    render();
+    banner(esc(def.name), esc(p.banner ?? (def.title ? def.title : 'She changes')));
+    await wait(1400);
+  }
+  /** Clash: she becomes phase n's self at once (name, rune, figure, attacks), no show. */
+  function becomePhase(k: Zone, n: number) {
+    const f = S.foes[k];
+    const p = f.phases?.[n];
+    if (!p || !f.base) return;
+    const pod = pods[k];
     const old = f.def!;
     const def = phaseDef(f.base, p, old);
     f.def = def;
@@ -1195,10 +1229,6 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     pod.setAttribute('aria-label', `${def.name}: aim powers here`);
     pod.querySelector('.er-ce-move')?.remove();
     pod.querySelector<HTMLElement>('.er-ce-sprite.er-ce-img')?.style.setProperty('visibility', '');
-    if (!reduce && body) gsap.fromTo(body, { scale: 1.12 }, { scale: 1, duration: 0.5, ease: 'back.out(2)' });
-    render();
-    banner(esc(def.name), esc(p.banner ?? (def.title ? def.title : 'She changes')));
-    await wait(1400);
   }
   /** Clash: her figure becomes `sp` (a phase's): the idle sheet and its flash, keeping her armor pieces on top. */
   function setFigure(k: Zone, sp: EnemySprite, name: string) {
@@ -1239,6 +1269,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const r = soak(f.armor, f.hp, amt);
     f.armor = r.armor;
     f.hp = r.hp;
+    if (TEST && f.hp <= 0) f.hp = 1; // the test bench keeps her standing (Falls shows her fall)
     const [x, y] = foeXY(k);
     // no glow on the blow that breaks a piece: the break has the stage
     if (r.broke >= 0) shatterArmor(k, r.broke);
@@ -2226,6 +2257,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
    * trickle); full, it fires its special and empties, else it makes its basic attack.
    */
   async function clashEnemyTurn() {
+    if (TEST) return; // the test bench: she never attacks on her own
     for (const k of ZONES) {
       const f = S.foes[k];
       if (f.alive && f.burn > 0) {
@@ -4412,6 +4444,134 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     overlay.querySelector<HTMLElement>('.er-again-btn')?.addEventListener('click', () => start());
     overlay.querySelector<HTMLElement>('.er-continue-btn')?.addEventListener('click', () => o.onContinue(res));
   }
+  /* ---------- the test bench (testEnemy) ---------- */
+  const testLook = new Map<Zone, { html: string; cls: string }>();
+  let testBusy = false;
+  /** Only her: the others gone, her wave on, her first look kept to come back to. */
+  function enterTest() {
+    const k = TEST!;
+    for (const z of ZONES) {
+      if (z === k) continue;
+      S.foes[z].alive = false;
+      pods[z].classList.add('er-broken');
+      gsap.set(pods[z].querySelector('.er-ce-fig'), { opacity: 0 });
+    }
+    if (k === 'vexa') nextWave();
+    S.queue.length = 0;
+    const body = pods[k].querySelector('.er-ce-body');
+    if (!testLook.has(k) && body) testLook.set(k, { html: body.innerHTML, cls: pods[k].className });
+    testMarks();
+  }
+  /** Back to her first self, full health. */
+  function testReset(k: Zone) {
+    const f = S.foes[k],
+      look = testLook.get(k),
+      body = pods[k].querySelector('.er-ce-body');
+    if (look && body) {
+      body.innerHTML = look.html;
+      pods[k].className = look.cls;
+    }
+    if (f.base) {
+      f.def = f.base;
+      f.name = f.base.name;
+      f.dmg = f.base.atk;
+    }
+    f.phase = 0;
+    f.alive = true;
+    f.hp = f.max;
+    const nm = pods[k].querySelector('.er-ce-name');
+    if (nm) nm.textContent = f.name;
+    gsap.set(pods[k].querySelector('.er-ce-fig'), { opacity: 1, y: 0, scale: 1, filter: 'none' });
+  }
+  function testMarks() {
+    const k = TEST!,
+      f = S.foes[k];
+    root.querySelectorAll<HTMLElement>('[data-test-phase]').forEach((b) =>
+      b.classList.toggle('er-on', Number(b.dataset.testPhase) === (f.phase ?? 0)),
+    );
+    const hp = root.querySelector('.er-test-hp');
+    if (hp) hp.textContent = `${f.hp} / ${f.max}`;
+    const name = root.querySelector('.er-test-name');
+    if (name) name.textContent = f.name;
+    const moves = f.def?.sprite?.moves ?? {};
+    root.querySelectorAll<HTMLElement>('[data-test-move]').forEach((b) => {
+      const m = b.dataset.testMove as EnemyMove | 'idle';
+      b.title = m === 'idle' || moves[m as EnemyMove] ? '' : 'No sheet for this move: the plain animation plays';
+      b.classList.toggle('er-plain', m !== 'idle' && !moves[m as EnemyMove]);
+    });
+  }
+  async function testMove(m: EnemyMove | 'idle') {
+    const k = TEST!,
+      pod = pods[k],
+      body = pod.querySelector<HTMLElement>('.er-ce-body')!,
+      fig = pod.querySelector('.er-ce-fig')!;
+    pod.querySelector('.er-ce-move')?.remove();
+    pod.querySelector<HTMLElement>('.er-ce-sprite.er-ce-img')?.style.setProperty('visibility', '');
+    if (m === 'idle') return;
+    const [x, y] = foeXY(k);
+    if (m === 'hit') {
+      hitFlash(x, y, false);
+      gsap.fromTo(body, { x: 8, rotation: 2 }, { x: 0, rotation: 0, duration: 0.55, ease: 'elastic.out(1,.4)' });
+      const ms = playMove(k, 'hit');
+      if (!ms) {
+        const flash = pod.querySelector('.er-ce-flash');
+        if (flash) gsap.fromTo(flash, { opacity: 0.85 }, { opacity: 0, duration: 0.35 });
+      }
+      await wait(Math.max(ms, 600));
+    } else if (m === 'attack') {
+      const ms = playMove(k, 'attack');
+      if (ms) await wait(ms);
+      else {
+        await tw(body, { scale: 0.97, y: 4, duration: 0.14, ease: 'power1.out' });
+        await tw(body, { scale: 1.1, y: -6, duration: 0.16, ease: 'power3.in' });
+        await tw(body, { scale: 1, y: 0, duration: 0.35, ease: 'power2.out' });
+      }
+    } else {
+      const ms = playMove(k, 'falls');
+      await tw(fig, {
+        opacity: 0,
+        y: -12,
+        filter: 'brightness(0.2) blur(3px)',
+        duration: 0.9,
+        delay: ms / 1000,
+        ease: 'power2.in',
+      });
+      await wait(500);
+      pod.querySelector('.er-ce-move')?.remove();
+      pod.querySelector<HTMLElement>('.er-ce-sprite.er-ce-img')?.style.setProperty('visibility', '');
+      gsap.to(fig, { opacity: 1, y: 0, filter: 'none', duration: 0.4 });
+    }
+  }
+  /** Phase n (0 = her first self): the earlier phases at once, then n's change played in full. */
+  async function testPhase(n: number) {
+    const k = TEST!,
+      f = S.foes[k];
+    testReset(k);
+    const marks = f.phases ?? [];
+    for (let i = 0; i < n - 1; i++) becomePhase(k, i);
+    if (n > 0 && marks[n - 1]) {
+      f.hp = Math.max(1, Math.floor(marks[n - 1].at * f.max));
+      render();
+      testMarks();
+      await changePhase(k, n - 1);
+    }
+    f.phase = n;
+    render();
+    testMarks();
+  }
+  root.querySelector('.er-test')?.addEventListener('click', (ev) => {
+    const b = (ev.target as HTMLElement).closest<HTMLElement>('button');
+    if (!b || testBusy || !TEST) return;
+    testBusy = true;
+    root.querySelector('.er-test')!.classList.add('er-busy');
+    const run = b.dataset.testPhase != null ? testPhase(Number(b.dataset.testPhase)) : testMove(b.dataset.testMove as EnemyMove | 'idle');
+    void run.finally(() => {
+      testBusy = false;
+      root.querySelector('.er-test')?.classList.remove('er-busy');
+      testMarks();
+    });
+  });
+
   async function begin() {
     audio();
     overlay.hidden = true;
@@ -4568,6 +4728,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     layout();
     buildBoard();
     markSky();
+    if (TEST) enterTest();
     render();
     if (!first) {
       S.busy = true;
