@@ -2471,3 +2471,22 @@ div.er-ce-flash:not(.er-ce-sprite) {
     opacity: 0;
   }
 }
+
+/* Clash: the small "Skip to boss" button, during the first wave only */
+.er-skip-btn {
+  position: absolute;
+  top: 8px;
+  left: max(10px, env(safe-area-inset-left, 0px));
+  z-index: 4;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 198, 109, 0.5);
+  background: rgba(0, 0, 0, 0.55);
+  color: var(--ink);
+  font: 700 11px/1.2 'Alegreya Sans', sans-serif;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.er-wave2 .er-skip-btn {
+  display: none;
+}

@@ -173,6 +173,9 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   figure zooms to 1.35x on the piece, holds and lets go; the shards fly once it is close and the shatter strip plays
   over 1.5s. The fight's pauses (`wait`) now run on GSAP's clock so the whole fight slows with it. None of this with
   reduced motion.
+- Skip to boss (2026-12-17, Hadar: "add a small skip button to get to boss fight"): `skipToBoss` (off by default; the
+  demo turns it on) puts a small "Skip to boss" pill top left during the first wave. It fells both side enemies and
+  brings the boss in, as if the wave had been won; it does nothing while a move is playing out.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits

@@ -131,6 +131,8 @@ export interface ControllerOptions {
   lightningChance?: number;
   /** The test buttons: charge the whole party, restart. */
   devTools: boolean;
+  /** Clash: a small "Skip to boss" button during the first wave. */
+  skipToBoss?: boolean;
   allowRetry: boolean;
   mustWin: boolean;
   /** When set, the end card offers Continue. */
@@ -388,6 +390,7 @@ function clashStage(o: ControllerOptions, CL: ClashRules) {
     <div class="er-bossbar" hidden></div>
     <div class="er-cx">${one(CL.enemies[0], 'left')}${one(CL.enemies[1], 'vexa')}${one(CL.enemies[2], 'right')}</div>
     ${o.devTools ? '<div class="er-tools"><button class="er-charge-btn" aria-label="Charge the whole party (test)" title="Charge the party (test)">⚡</button><button class="er-restart-btn" aria-label="Restart fight">↻</button></div>' : ''}
+    ${o.skipToBoss ? '<button class="er-skip-btn" aria-label="Skip to the boss fight">Skip to boss ⏭</button>' : ''}
     <div class="er-lockhint">Tap an enemy to aim your heroes' powers at her</div>`;
 }
 
@@ -3763,6 +3766,17 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (S.over) return;
     HEROES.forEach((h) => (S.charge[h.id] = 100));
     render();
+  });
+  // Clash: both side enemies fall at once and the boss steps in
+  root.querySelector('.er-skip-btn')?.addEventListener('click', () => {
+    if (!CL || S.busy || S.over || S.wave !== 1) return;
+    for (const k of ['left', 'right'] as const) {
+      const f = S.foes[k];
+      if (!f.alive) continue;
+      f.hp = 0;
+      felled(k);
+    }
+    nextWave();
   });
   root.querySelector('.er-restart-btn')?.addEventListener('click', () => {
     if (!S.busy) start();

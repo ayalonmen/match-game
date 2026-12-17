@@ -62,6 +62,9 @@ export interface RuneBattleProps {
   lightningChance?: number;
   /** The test buttons (charge the party, restart). */
   devTools?: boolean;
+  /** Clash: a small "Skip to boss" button during the first wave (2026-12-17, Hadar: "add a small skip button to get to
+   * boss fight"). */
+  skipToBoss?: boolean;
   /** No sound (follow the host's own sound setting). */
   muted?: boolean;
   /**
@@ -142,6 +145,7 @@ export function RuneBattle(props: RuneBattleProps) {
     allowRetry = false,
     mustWin = false,
     devTools = false,
+    skipToBoss = false,
     muted = false,
   } = props;
   const hasContinue = !!props.onContinue;
@@ -174,6 +178,7 @@ export function RuneBattle(props: RuneBattleProps) {
     allowRetry,
     mustWin,
     devTools,
+    skipToBoss,
     muted,
     hasContinue,
     ownArt: props.enemyImage !== undefined,
@@ -208,6 +213,7 @@ export function RuneBattle(props: RuneBattleProps) {
       introTitle: s.introTitle!,
       introSub: s.introSub ?? `Fight ${s.enemyName}`,
       devTools: !!s.devTools,
+      skipToBoss: !!s.skipToBoss,
       muted: !!s.muted,
       d10Damage: s.d10Damage,
       d20Fates: s.d20Fates,
