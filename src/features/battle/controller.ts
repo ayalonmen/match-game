@@ -517,7 +517,37 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }, ms);
     timers.add(id);
   }
-  const wait = (ms: number) => new Promise<void>((r) => later(r, ms / (reduce ? 3 : 1)));
+  // on GSAP's clock, so the fight's pauses follow its time scale (the reduced-motion speed-up, the shatter slow-down)
+  const calls = new Set<gsap.core.Tween>();
+  const wait = (ms: number) =>
+    new Promise<void>((r) => {
+      const t = gsap.delayedCall(ms / 1000, () => {
+        calls.delete(t);
+        if (!dead) r();
+      });
+      calls.add(t);
+    });
+  /**
+   * A moment of slow motion (2026-12-17, Hadar: "each time the player break a piece make bit of slow down and maybe
+   * zoom on the shatter"): GSAP's clock drops to 30% for about 0.6s of real time, then eases back over 0.35s.
+   */
+  let slowId = 0;
+  function slowMo() {
+    if (reduce) return;
+    const id = ++slowId;
+    gsap.globalTimeline.timeScale(prevScale * 0.3);
+    later(() => {
+      if (id !== slowId) return;
+      const t0 = performance.now();
+      const step = () => {
+        if (id !== slowId || dead) return;
+        const u = Math.min(1, (performance.now() - t0) / 350);
+        gsap.globalTimeline.timeScale(prevScale * (0.3 + 0.7 * u * u));
+        if (u < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }, 600);
+  }
   const tw = (t: gsap.TweenTarget, v: gsap.TweenVars) =>
     new Promise<void>((r) => {
       gsap.to(t, {
@@ -1006,14 +1036,33 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const left = f.armor.filter((a) => a > 0).length;
     float(left ? 'Armor piece broken' : 'Armor broken', 'tag-strong', x, y - 64);
     tone(1200 + (f.armor.length - left) * 120, 0.12, 'square', 0.05);
-    if (pc) {
-      pc.classList.add('er-shatter');
+    if (!pc) return;
+    pc.classList.add('er-shatter');
+    const fig = pods[k].querySelector<HTMLElement>('.er-ce-fig');
+    // the camera leans in on the piece while time slows, then lets go; the shards fly once it is close
+    let zoomIn = 0;
+    if (fig && !reduce) {
+      pc.style.animationDuration = '1.5s';
+      const b = pc.getBoundingClientRect(),
+        g = fig.getBoundingClientRect();
+      const ox = ((b.left + b.width / 2 - g.left) / g.width) * 100,
+        oy = ((b.top + b.height / 2 - g.top) / g.height) * 100;
+      zoomIn = 0.12;
+      gsap
+        .timeline()
+        .set(fig, { transformOrigin: `${ox.toFixed(1)}% ${oy.toFixed(1)}%` })
+        .fromTo(fig, { scale: 1 }, { scale: 1.35, duration: zoomIn, ease: 'power2.out' })
+        .to(fig, { scale: 1, duration: 0.3, ease: 'power2.inOut' }, '+=0.14');
+      slowMo();
+    }
+    gsap.delayedCall(zoomIn, () => {
+      if (dead) return;
       const b = pc.getBoundingClientRect(),
         a = app.getBoundingClientRect();
       const px = b.left + b.width / 2 - a.left,
         py = b.top + b.height * 0.3 - a.top;
       ring(px, py, 'rgba(200,120,255,1)', 2, 6);
-      for (let i = 0; i < 16; i++)
+      for (let i = 0; i < 24; i++)
         emit({
           x: px,
           y: py,
@@ -1025,7 +1074,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           size: 2 + Math.random() * 3,
           col: ['rgba(190,110,255,1)', 'rgba(230,220,255,1)', 'rgba(120,60,200,1)'][i % 3],
         });
-    }
+    });
   }
   /** Clash: an enemy falls: she darkens and dissolves into embers; her columns become open sky. */
   function felled(k: Zone) {
@@ -4039,7 +4088,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (CL) {
       for (const k of ZONES) {
         pods[k].classList.remove('er-broken', 'er-ce-raging');
-        pods[k].querySelectorAll('.er-shatter').forEach((x) => x.classList.remove('er-shatter'));
+        pods[k].querySelectorAll<HTMLElement>('.er-shatter').forEach((x) => {
+          x.classList.remove('er-shatter');
+          x.style.animationDuration = '';
+        });
         gsap.set(pods[k].querySelector('.er-ce-fig'), { opacity: 1, y: 0, scale: 1, filter: 'none' });
       }
       // wave 1: the centre enemy waits off the board until both side enemies fall
@@ -4176,7 +4228,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       cancelAnimationFrame(raf);
       gsap.killTweensOf(root.querySelectorAll('*'));
       gsap.killTweensOf([...orbs, ...arrows, ...slashes, ...walls]);
-      if (reduce) gsap.globalTimeline.timeScale(prevScale);
+      calls.forEach((t) => t.kill());
+      calls.clear();
+      slowId++;
+      gsap.globalTimeline.timeScale(prevScale);
       dice?.dispose();
       void ac?.close();
       root.innerHTML = '';

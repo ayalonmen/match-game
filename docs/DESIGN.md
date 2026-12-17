@@ -168,6 +168,11 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
 - Normal at 55% wins (2026-12-17, Hadar: "make it 55%"): side enemies 420 health, the Duelist 385 with armor
   [24, 28, 28, 40, 51], her attack 14 (19 enraged); specials unchanged. 4000 fights: easy 98.8%, normal 54.9%, hard
   12.0%, brutal 1.4%. `node scripts/balance.mjs N 0.55` searches to a win rate other than 50%.
+- Shatter slow motion (2026-12-17, Hadar: "each time the player break a piece make bit of slow down and maybe zoom on
+  the shatter"): when a piece breaks, GSAP's clock drops to 30% for 0.6s of real time and eases back over 0.35s; her
+  figure zooms to 1.35x on the piece, holds and lets go; the shards fly once it is close and the shatter strip plays
+  over 1.5s. The fight's pauses (`wait`) now run on GSAP's clock so the whole fight slows with it. None of this with
+  reduced motion.
 - Runes only attack (no healing or armor from wards and vials; that comes from the powers). Every matched rune
   flashes, then flies straight up its own column, one after another from the bottom, leaving a fading trail of
   afterimages (2026-12-16, Hadar: "add a fading trail to the attack animations"; Battle Focus' blades too), and hits
