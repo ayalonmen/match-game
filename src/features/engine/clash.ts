@@ -148,6 +148,13 @@ export interface EnemySprite {
   /** The width of her platform over the frame's width (default 1): she is sized so it spans her columns. */
   base?: number;
   /**
+   * Her moves (2026-12-17, the Studio's Sprite maker): sheets that play once in place of the idle loop, on cue. `hit`
+   * as a blow lands, `attack` as she strikes the party, `falls` when she goes down (its last frame holds while she
+   * dissolves). Each is drawn the same size and stands on the same spot as the idle frame; a move left out keeps the
+   * idle loop with its recoil, lunge or fade.
+   */
+  moves?: Partial<Record<EnemyMove, SpriteMove>>;
+  /**
    * Her armor pieces, worn over the sprite, in the order they break (one for each of her `armor` healths): each a strip of `frames`
    * shatter frames (the first intact) and its box over the sprite frame, in percent [left, top, width, height].
    */
@@ -159,6 +166,20 @@ export interface EnemySprite {
     name?: string; /** Where the intact piece sits in its box, in percent [x, y] (default the middle): the camera aims there. */
     at?: [number, number];
   }[];
+}
+
+/** The cues an enemy's moves play on. */
+export type EnemyMove = 'hit' | 'attack' | 'falls';
+
+/** One move: a sheet of `cols` x `rows` frames, played once. */
+export interface SpriteMove {
+  src: string;
+  cols?: number;
+  rows?: number;
+  /** Frames a second (default 12). */
+  fps?: number;
+  /** One frame's width over its height (default: the idle frame's). */
+  aspect?: number;
 }
 
 export interface ClashRules {
