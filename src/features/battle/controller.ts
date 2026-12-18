@@ -44,10 +44,12 @@ import {
   FACTION_NAME,
   beatenBy,
   clashForge,
-  clashSlot,
+  waveSpans,
+  waveSlot,
   shardCells,
   type Affinity,
   type ClashRules,
+  type ClashWave,
   type EnemyDef,
   type EnemyMove,
   type EnemyPhase,
@@ -143,7 +145,7 @@ export interface ControllerOptions {
   /** Clash: a small "Skip to boss" button during the first wave. */
   skipToBoss?: boolean;
   /** Clash test bench: only this enemy, no enemy turns, buttons for her moves and phases. */
-  testEnemy?: Zone;
+  testEnemy?: TestPick;
   allowRetry: boolean;
   mustWin: boolean;
   /** When set, the end card offers Continue. */
@@ -240,8 +242,8 @@ export interface State {
   foes: Record<Zone, Foe>;
   /** Blade matches left that strike harder (Fury Draught). */
   fury: number;
-  /** Clash: the side enemies first, then the centre one alone. */
-  wave: 1 | 2;
+  /** Clash: the wave fighting now, from 1. */
+  wave: number;
   /** Clash: each hero's own health (2026-12-16, Hadar: "splitting the HP between the heroes. one dies the rest continue
    * on alone"); `hp` / `maxHp` are their sums. */
   hh: Partial<Record<HeroId, number>>;
@@ -415,7 +417,8 @@ function mountComic(app: HTMLElement, c: ComicPanel) {
  * animations"): her moves, and a button per phase that drops her health to its mark and plays the change. */
 function testPanel(e: EnemyDef) {
   const marks = phaseOrder(e.phases);
-  const mv = (id: EnemyMove | 'idle', label: string) => `<button type="button" data-test-move="${id}">${label}</button>`;
+  const mv = (id: EnemyMove | 'idle', label: string) =>
+    `<button type="button" data-test-move="${id}">${label}</button>`;
   return `<div class="er-test" role="group" aria-label="Test ${esc(e.name)}">
     <div class="er-test-h"><b>TEST</b> <span class="er-test-name">${esc(e.name)}</span><span class="er-test-hp"></span></div>
     <div class="er-test-row"><span>Moves</span>${mv('idle', 'Idle')}${mv('hit', 'Hit')}${mv('attack', 'Attack')}${mv('falls', 'Falls')}</div>
@@ -428,61 +431,114 @@ function testPanel(e: EnemyDef) {
   </div>`;
 }
 
-function clashStage(o: ControllerOptions, CL: ClashRules) {
-  const one = (e: EnemyDef, k: Zone) => {
-    const art = e.figure ?? e.portrait;
-    const sp = e.sprite;
-    // an animated sheet: one frame shows through a box of the frame's shape, stepped by CSS (battle.css)
-    // a still picture (one frame) doesn't step; its shape is measured once it loads when the host didn't give it
-    const cols = sp?.cols ?? 1,
-      rows = sp?.rows ?? 1,
-      still = cols * rows === 1 ? ' er-ce-still' : '';
-    const sheet = (cls: string) =>
-      sp
-        ? `<div class="er-ce-sprite ${cls}${still}" style="--sp-img:url('${esc(sp.src)}');--sp-c:${cols};--sp-r:${rows};--sp-ar:${sp.aspect ?? 1};--sp-t:${((cols * rows) / (sp.fps ?? 12)).toFixed(3)}s"${cls === 'er-ce-img' ? ` role="img" aria-label="${esc(e.name)}"` : ''}>${cls === 'er-ce-img' ? armor : ''}</div>`
-        : '';
-    // her armor pieces over the sprite (their boxes are in percent of the sprite frame); the outer ones, which break
-    // first, on top
-    const n = sp?.armor?.length ?? 0;
-    const armor = (sp?.armor ?? [])
-      .map(
-        (a, i) =>
-          `<div class="er-ce-armor-pc" data-pc="${i}" style="z-index:${n - i};left:${a.box[0]}%;top:${a.box[1]}%;width:${a.box[2]}%;height:${a.box[3]}%;--n:${a.frames};background-image:url('${esc(a.src)}')"></div>`,
+/** Which enemy the test bench shows: Hadar's slots ('left' / 'right' the first wave's first / last, 'boss' the first
+ * boss wave's, else the last wave's), or an index into every enemy of every wave, in order. */
+export type TestPick = 'left' | 'boss' | 'right' | number;
+export function testEnemyOf(waves: readonly ClashWave[], t: TestPick): EnemyDef {
+  if (typeof t === 'number') {
+    const all = waves.flatMap((w) => w.enemies);
+    return all[Math.max(0, Math.min(all.length - 1, t))];
+  }
+  if (t === 'left') return waves[0].enemies[0];
+  if (t === 'right') return waves[0].enemies[waves[0].enemies.length - 1];
+  return (waves.find((w) => w.boss) ?? waves[waves.length - 1]).enemies[0];
+}
+
+/** The zones a wave of `n` enemies stands in, left to right. */
+export function zonesOf(n: number): Zone[] {
+  return n <= 1 ? ['vexa'] : n === 2 ? ['left', 'right'] : ['left', 'vexa', 'right'];
+}
+
+/** The intro card's line on the waves. */
+function waveRule(waves: readonly ClashWave[]) {
+  const n = waves.length;
+  const words = ['', 'One', 'Two', 'Three', 'Four'];
+  const cols = (k: number) =>
+    k === 1
+      ? 'one enemy over five columns'
+      : k === 2
+        ? 'two enemies, three columns each'
+        : 'three enemies over 2, 3 and 2 columns';
+  if (n === 1) return `One wave: ${cols(waves[0].enemies.length)}.`;
+  const boss = waves.findIndex((w) => w.boss);
+  return `${words[n] ?? n} waves, each stepping in when the last one falls: first ${cols(waves[0].enemies.length)}${
+    boss > 0 ? `; the boss comes in wave ${boss + 1}` : ''
+  }.`;
+}
+
+/** One enemy's pod: her card (name, element, health, charge) over her figure, over the columns `span`. */
+function podHtml(e: EnemyDef, k: Zone, span: [number, number] | null) {
+  const art = e.figure ?? e.portrait;
+  const sp = e.sprite;
+  // an animated sheet: one frame shows through a box of the frame's shape, stepped by CSS (battle.css)
+  // a still picture (one frame) doesn't step; its shape is measured once it loads when the host didn't give it
+  const cols = sp?.cols ?? 1,
+    rows = sp?.rows ?? 1,
+    still = cols * rows === 1 ? ' er-ce-still' : '';
+  // her armor pieces over the sprite (their boxes are in percent of the sprite frame); the outer ones, which break
+  // first, on top
+  const n = sp?.armor?.length ?? 0;
+  const armor = (sp?.armor ?? [])
+    .map(
+      (a, i) =>
+        `<div class="er-ce-armor-pc" data-pc="${i}" style="z-index:${n - i};left:${a.box[0]}%;top:${a.box[1]}%;width:${a.box[2]}%;height:${a.box[3]}%;--n:${a.frames};background-image:url('${esc(a.src)}')"></div>`,
+    )
+    .join('');
+  const sheet = (cls: string) =>
+    sp
+      ? `<div class="er-ce-sprite ${cls}${still}" style="--sp-img:url('${esc(sp.src)}');--sp-c:${cols};--sp-r:${rows};--sp-ar:${sp.aspect ?? 1};--sp-t:${((cols * rows) / (sp.fps ?? 12)).toFixed(3)}s"${cls === 'er-ce-img' ? ` role="img" aria-label="${esc(e.name)}"` : ''}>${cls === 'er-ce-img' ? armor : ''}</div>`
+      : '';
+  const body = sp
+    ? `${sheet('er-ce-img')}${sheet('er-ce-flash')}`
+    : e.figure
+      ? `<img class="er-ce-img" src="${esc(e.figure)}" alt="${esc(e.name)}">${
+          e.figureHurt ? `<img class="er-ce-hurt" src="${esc(e.figureHurt)}" alt="">` : ''
+        }<img class="er-ce-flash" src="${esc(e.figure)}" alt="">`
+      : art
+        ? `<img class="er-ce-img er-ce-portrait" src="${esc(art)}" alt="${esc(e.name)}"><img class="er-ce-flash er-ce-portrait" src="${esc(art)}" alt="">`
+        : `<div class="er-ce-img er-ce-sigil"><img src="${IMG[e.element]}" alt="${esc(e.name)}"></div><div class="er-ce-flash"></div>`;
+  // where she stands: over her columns (a wave splits the seven by how many stand in it)
+  const [a, b] = span ?? [0, 0];
+  const style = [
+    `left:calc(100% * ${a} / 7)`,
+    `width:calc(100% * ${b - a + 1} / 7)`,
+    sp?.base ? `--sp-base:${sp.base}` : '',
+  ]
+    .filter(Boolean)
+    .join(';');
+  const wide = b - a + 1 >= 5 ? ' er-ce-wide' : '';
+  return `<div class="er-ce er-el-${e.element}${sp ? ' er-ce-sp' : ''}${wide}" data-foe="${k}" style="${style}"${span ? '' : ' hidden'} role="button" aria-label="${esc(e.name)}: aim powers here">
+    <div class="er-ce-ring"></div>
+    <div class="er-ce-fig"><div class="er-ce-body">${body}</div></div>
+    <div class="er-ce-card">
+      <div class="er-ce-top"><span class="er-ce-el" title="${FACTION_NAME[FACTION[e.element]]}: ${RUNE_PLURAL[beatenBy(e.element)]} hit hard${RUNES.filter(
+        (r) => affinity(r, e.element) === 'weak',
       )
-      .join('');
-    const body = sp
-      ? `${sheet('er-ce-img')}${sheet('er-ce-flash')}`
-      : e.figure
-        ? `<img class="er-ce-img" src="${esc(e.figure)}" alt="${esc(e.name)}">${
-            e.figureHurt ? `<img class="er-ce-hurt" src="${esc(e.figureHurt)}" alt="">` : ''
-          }<img class="er-ce-flash" src="${esc(e.figure)}" alt="">`
-        : art
-          ? `<img class="er-ce-img er-ce-portrait" src="${esc(art)}" alt="${esc(e.name)}"><img class="er-ce-flash er-ce-portrait" src="${esc(art)}" alt="">`
-          : `<div class="er-ce-img er-ce-sigil"><img src="${IMG[e.element]}" alt="${esc(e.name)}"></div><div class="er-ce-flash"></div>`;
-    return `<div class="er-ce er-el-${e.element}${sp ? ' er-ce-sp' : ''}" data-foe="${k}"${sp?.base ? ` style="--sp-base:${sp.base}"` : ''} role="button" aria-label="${esc(e.name)}: aim powers here">
-      <div class="er-ce-ring"></div>
-      <div class="er-ce-fig"><div class="er-ce-body">${body}</div></div>
-      <div class="er-ce-card">
-        <div class="er-ce-top"><span class="er-ce-el" title="${FACTION_NAME[FACTION[e.element]]}: ${RUNE_PLURAL[beatenBy(e.element)]} hit hard${RUNES.filter(
-          (r) => affinity(r, e.element) === 'weak',
-        )
-          .map((r) => `, ${RUNE_PLURAL[r]} are weak`)
-          .join(
-            '',
-          )}"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span><span class="er-ce-cd" title="Turns until she attacks">${e.every}</span></div>
-        ${e.armor?.length ? '<div class="er-ce-arm" title="Armor: the piece being hit, and the pieces left"><i></i><span class="er-num"></span><span class="er-ce-pips"></span></div>' : ''}<div class="er-bar er-ce-hp"><b></b><i></i><span class="er-num"></span></div>
-        <div class="er-ce-mana"><i></i></div>
-        <div class="er-ce-chips"><span class="er-ce-burn" hidden></span><span class="er-ce-rage" hidden>Enraged</span></div>
-      </div>
-    </div>`;
-  };
+        .map((r) => `, ${RUNE_PLURAL[r]} are weak`)
+        .join(
+          '',
+        )}"><img src="${IMG[e.element]}" alt="${e.element}"></span><span class="er-ce-name">${esc(e.name)}</span><span class="er-ce-cd" title="Turns until she attacks">${e.every}</span></div>
+      ${e.armor?.length ? '<div class="er-ce-arm" title="Armor: the piece being hit, and the pieces left"><i></i><span class="er-num"></span><span class="er-ce-pips"></span></div>' : ''}<div class="er-bar er-ce-hp"><b></b><i></i><span class="er-num"></span></div>
+      <div class="er-ce-mana"><i></i></div>
+      <div class="er-ce-chips"><span class="er-ce-burn" hidden></span><span class="er-ce-rage" hidden>Enraged</span></div>
+    </div>
+  </div>`;
+}
+
+/** Clash: the enemies stand over the board in waves; their pods are made per wave (`setupWave`). */
+function clashStage(o: ControllerOptions, CL: ClashRules) {
   const bg = o.stageImage && !o.background ? `<img class="er-backdrop" src="${esc(o.stageImage)}" alt="">` : '';
+  const boss = CL.waves.slice(1).some((w) => w.boss);
+  const skip =
+    o.skipToBoss && o.testEnemy == null && CL.waves.length > 1
+      ? `<button class="er-skip-btn" aria-label="${boss ? 'Skip to the boss fight' : 'Skip to the last wave'}">${boss ? 'Skip to boss' : 'Skip to last wave'} ⏭</button>`
+      : '';
   return `${bg}<div class="er-floor"></div><div class="er-shade"></div>
     <div class="er-bossbar" hidden></div>
-    <div class="er-cx">${one(CL.enemies[0], 'left')}${one(CL.enemies[1], 'vexa')}${one(CL.enemies[2], 'right')}</div>
+    <div class="er-cx"></div>
     ${o.devTools ? '<div class="er-tools"><button class="er-charge-btn" aria-label="Charge the whole party (test)" title="Charge the party (test)">⚡</button><button class="er-restart-btn" aria-label="Restart fight">↻</button></div>' : ''}
-    ${o.skipToBoss && !o.testEnemy ? '<button class="er-skip-btn" aria-label="Skip to the boss fight">Skip to boss ⏭</button>' : ''}
-    ${o.testEnemy ? testPanel(CL.enemies[ZONES.indexOf(o.testEnemy)]) : ''}
+    ${skip}
+    ${o.testEnemy != null ? testPanel(testEnemyOf(CL.waves, o.testEnemy)) : ''}
     <div class="er-lockhint">Tap an enemy to aim your heroes' powers at her</div>`;
 }
 
@@ -572,9 +628,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const app = $('.er-app'),
     stage = $('.er-stage'),
     FIG = !!o.enemyFigure && !CL,
-    TEST = CL ? o.testEnemy : undefined,
-    boss = CL ? $('.er-ce[data-foe=vexa] .er-ce-body') : FIG ? $('.er-fig') : $('.er-boss'),
-    bossFlash = CL ? $('.er-ce[data-foe=vexa] .er-ce-flash') : FIG ? $('.er-fig-flash') : $('.er-boss-flash'),
+    // the test bench: only her, alone in one wave, in the middle
+    TEST: Zone | undefined = CL && o.testEnemy != null ? 'vexa' : undefined,
+    WAVES: ClashWave[] = CL ? (TEST ? [{ enemies: [testEnemyOf(CL.waves, o.testEnemy!)] }] : CL.waves) : [],
     figImg = FIG ? $<HTMLImageElement>('.er-fig-img') : null,
     figHurt = root.querySelector<HTMLElement>('.er-fig-hurt'),
     bossbar = $('.er-bossbar'),
@@ -589,38 +645,27 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     aim = $('.er-aim'),
     overlay = $('.er-overlay'),
     lockhint = $('.er-lockhint');
-  const pods: Record<Zone, HTMLElement> = CL
-    ? { left: $('.er-ce[data-foe=left]'), vexa: $('.er-ce[data-foe=vexa]'), right: $('.er-ce[data-foe=right]') }
+  // Clash: the pods are made per wave (setupWave); the classic fight's are in the markup
+  let pods: Record<Zone, HTMLElement> = CL
+    ? ({} as Record<Zone, HTMLElement>)
     : {
         left: $('.er-pod[data-foe=left]'),
         right: $('.er-pod[data-foe=right]'),
         vexa: $('.er-vexa-mark'),
       };
-  // a picture given without its shape (a still miniature, say): measure it and size her box to it
-  if (CL)
-    CL.enemies.forEach((e, i) => {
-      const sp = e.sprite;
-      if (!sp || sp.aspect) return;
-      const img = new Image();
-      img.onload = () => {
-        if (!img.naturalHeight) return;
-        const ar = img.naturalWidth / (sp.cols ?? 1) / (img.naturalHeight / (sp.rows ?? 1));
-        pods[ZONES[i]]
-          .querySelectorAll<HTMLElement>('.er-ce-sprite')
-          .forEach((el) => el.style.setProperty('--sp-ar', String(ar)));
-      };
-      img.src = sp.src;
-    });
+  // the one in the middle (Clash) or Vexa: refreshed as each wave's pods are made
+  let boss: HTMLElement = CL ? stage : FIG ? $('.er-fig') : $('.er-boss'),
+    bossFlash: HTMLElement = CL ? stage : FIG ? $('.er-fig-flash') : $('.er-boss-flash');
   const muted = !!o.muted;
   const comic = o.comicPanel ? mountComic(app, o.comicPanel) : null;
-  // each phase's clip, made at mount too so it is loaded when she gets there (keyed zone:phase)
-  const phaseCuts = new Map<string, { els: ReturnType<typeof mountComic>; cfg: ComicPanel }>();
-  if (CL)
-    CL.enemies.forEach((e, i) =>
-      phaseOrder(e.phases).forEach((p, n) => {
-        if (p.cut?.src) phaseCuts.set(`${ZONES[i]}:${n}`, { els: mountComic(app, p.cut), cfg: p.cut });
-      }),
-    );
+  // each phase's clip, made at mount too so it is loaded when she gets there (by her first self, then phase)
+  const phaseCuts = new Map<EnemyDef, Map<number, { els: ReturnType<typeof mountComic>; cfg: ComicPanel }>>();
+  for (const e of WAVES.flatMap((w) => w.enemies))
+    phaseOrder(e.phases).forEach((p, n) => {
+      if (!p.cut?.src) return;
+      if (!phaseCuts.has(e)) phaseCuts.set(e, new Map());
+      phaseCuts.get(e)!.set(n, { els: mountComic(app, p.cut), cfg: p.cut });
+    });
   /** Phase changes waiting for the next pause, in the order they were reached. */
   const phaseDue: [Zone, number][] = [];
   let comicDue = false,
@@ -1045,7 +1090,12 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   // Clash: a fallen enemy's column stays its own (open sky) unless a living enemy is locked
   function zone(c: number): Zone {
     // Clash: runes always go up their own column (a tap aims only the powers), to whoever stands over it this wave
-    if (CL) return ZONES[clashSlot(c, S.wave)];
+    if (CL) {
+      const n = WAVES[S.wave - 1].enemies.length,
+        i = waveSlot(c, n);
+      // a column no one stands over names an empty zone (open sky)
+      return i >= 0 ? zonesOf(n)[i] : c === 0 ? 'left' : c === 6 ? 'right' : 'vexa';
+    }
     const z: Zone = c <= 1 ? 'left' : c >= 5 ? 'right' : 'vexa';
     if (S.lock && S.foes[S.lock].alive) return S.lock;
     return S.foes[z].alive ? z : 'vexa';
@@ -1170,7 +1220,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const f = S.foes[k];
     const p = f.phases?.[n];
     if (!p || !f.base) return;
-    const cut = phaseCuts.get(`${k}:${n}`);
+    const cut = f.base ? phaseCuts.get(f.base)?.get(n) : undefined;
     if (cut) await playComic(cut.els, cut.cfg);
     if (dead || !f.alive) return;
     const pod = pods[k],
@@ -4158,9 +4208,11 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     render();
     tone(600, 0.06, 'sine', 0.06);
   }
-  pods.left.addEventListener('click', () => lockOn('left'));
-  pods.right.addEventListener('click', () => lockOn('right'));
-  pods.vexa.addEventListener('click', () => lockOn('vexa'));
+  if (!CL) {
+    pods.left.addEventListener('click', () => lockOn('left'));
+    pods.right.addEventListener('click', () => lockOn('right'));
+    pods.vexa.addEventListener('click', () => lockOn('vexa'));
+  }
   /**
    * Clash: a ready hero burns: sparks of her own colour rise off her card's edges, every few frames
    * (2026-12-16, Hadar: "make a burning effect around them instead of growing in size. each flames by the hero own color").
@@ -4223,17 +4275,20 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     HEROES.forEach((h) => (S.charge[h.id] = 100));
     render();
   });
-  // Clash: both side enemies fall at once and the boss steps in
+  // Clash: every wave before the boss's (else the last) falls at once and hers steps in
+  const skipTo = WAVES.findIndex((w, i) => i > 0 && w.boss) + 1 || WAVES.length;
   root.querySelector('.er-skip-btn')?.addEventListener('click', () => {
-    if (!CL || S.busy || S.over || S.wave !== 1) return;
-    for (const k of ['left', 'right'] as const) {
-      const f = S.foes[k];
-      if (!f.alive) continue;
-      f.hp = 0;
-      felled(k);
+    if (!CL || S.busy || S.over || S.wave >= skipTo) return;
+    while (S.wave < skipTo) {
+      for (const k of ZONES) {
+        const f = S.foes[k];
+        if (!f.alive) continue;
+        f.hp = 0;
+        felled(k);
+      }
+      nextWave(S.wave + 1 < skipTo);
     }
-    S.queue.length = 0; // no "falls" banners for a skip
-    nextWave();
+    S.queue = S.queue.filter(([t]) => !t.endsWith(' falls')); // no "falls" banners for a skip
     // the boss's comic panel (and her banner) play at once
     if (comicDue || phaseDue.length) {
       S.busy = true;
@@ -4346,8 +4401,17 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   function result(won: boolean): BattleResult {
     const v = S.foes.vexa;
     if (CL) {
-      const left = ZONES.reduce((n, k) => n + S.foes[k].hp, 0),
-        max = ZONES.reduce((n, k) => n + S.foes[k].max, 0);
+      // every enemy of every wave: those before this wave fell, those after it are untouched
+      const now = zonesOf(WAVES[S.wave - 1].enemies.length);
+      const all = WAVES.flatMap((w, i) =>
+        i + 1 < S.wave
+          ? w.enemies.map((e) => ({ name: e.name, hpLeft: 0, maxHp: e.hp }))
+          : i + 1 > S.wave
+            ? w.enemies.map((e) => ({ name: e.name, hpLeft: e.hp, maxHp: e.hp }))
+            : now.map((k) => ({ name: S.foes[k].name, hpLeft: S.foes[k].hp, maxHp: S.foes[k].max })),
+      );
+      const left = all.reduce((n, e) => n + e.hpLeft, 0),
+        max = all.reduce((n, e) => n + e.maxHp, 0);
       return {
         outcome: won ? 'win' : 'loss',
         tier: battleTier(won, S.hp / S.maxHp, left / max),
@@ -4356,7 +4420,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         moves: S.moves,
         enemyHpLeft: left,
         enemyMaxHp: max,
-        enemies: ZONES.map((k) => ({ name: S.foes[k].name, hpLeft: S.foes[k].hp, maxHp: S.foes[k].max })),
+        enemies: all,
       };
     }
     return {
@@ -4371,8 +4435,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   function checkEnd() {
     if (S.over) return true;
-    if (CL && S.wave === 1 && !S.foes.left.alive && !S.foes.right.alive && S.hp > 0) nextWave();
-    if (CL ? ZONES.every((k) => !S.foes[k].alive) : S.foes.vexa.hp <= 0) {
+    const waveDown = CL && ZONES.every((k) => !S.foes[k].alive),
+      lastWave = S.wave >= WAVES.length;
+    if (waveDown && !lastWave && S.hp > 0) nextWave();
+    if (CL ? waveDown && lastWave : S.foes.vexa.hp <= 0) {
       S.over = true;
       // the final blow's panel plays before the victory card
       if (cueComic('final')) {
@@ -4388,20 +4454,67 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
     return false;
   }
-  /** Clash: both side enemies are down: the centre one steps in alone, over five columns. */
-  function nextWave() {
-    S.wave = 2;
+  /**
+   * Clash: wave `w`'s pods, in place of the last wave's (those fade out once their fall has played), and its enemies
+   * in the state. `enter` brings them in (a wave stepping in), else they are simply there (the fight starting).
+   */
+  function setupWave(w: number, enter: boolean) {
+    const cx = $('.er-cx');
+    const wave = WAVES[w - 1],
+      zs = zonesOf(wave.enemies.length),
+      spans = waveSpans(wave.enemies.length);
+    const old = [...cx.querySelectorAll<HTMLElement>('.er-ce:not(.er-ce-gone)')];
+    for (const el of old) {
+      if (!enter) el.remove();
+      else {
+        el.classList.add('er-ce-gone');
+        later(() => el.remove(), 2600);
+      }
+    }
+    const next = {} as Record<Zone, HTMLElement>;
+    for (const k of ZONES) {
+      const i = zs.indexOf(k),
+        e = wave.enemies[Math.max(0, i)];
+      const t = document.createElement('div');
+      t.innerHTML = podHtml(e, k, i >= 0 ? spans[i] : null);
+      const el = t.firstElementChild as HTMLElement;
+      cx.append(el);
+      next[k] = el;
+      el.addEventListener('click', () => lockOn(k));
+      S.foes[k] = freshEnemy(e);
+      S.foes[k].alive = i >= 0;
+      // a picture given without its shape (a still miniature, say): measure it and size her box to it
+      const sp = e.sprite;
+      if (i >= 0 && sp && !sp.aspect) {
+        const img = new Image();
+        img.onload = () => {
+          if (!img.naturalHeight) return;
+          const ar = img.naturalWidth / (sp.cols ?? 1) / (img.naturalHeight / (sp.rows ?? 1));
+          el.querySelectorAll<HTMLElement>('.er-ce-sprite').forEach((x) => x.style.setProperty('--sp-ar', String(ar)));
+        };
+        img.src = sp.src;
+      }
+    }
+    pods = next;
+    boss = pods.vexa.querySelector<HTMLElement>('.er-ce-body')!;
+    bossFlash = pods.vexa.querySelector<HTMLElement>('.er-ce-flash')!;
+    S.wave = w;
     S.lock = null;
-    const f = S.foes.vexa;
-    f.alive = true;
-    app.classList.add('er-wave2');
-    pods.vexa.classList.remove('er-broken');
-    const fig = pods.vexa.querySelector('.er-ce-fig')!;
+    app.classList.toggle('er-wave2', w > 1);
+    const skip = root.querySelector<HTMLElement>('.er-skip-btn');
+    if (skip) skip.hidden = w >= skipTo;
+  }
+  /** Clash: the wave is down: the next one steps in. `quiet`: no entrance (a skip passing over it). */
+  function nextWave(quiet = false) {
+    const w = S.wave + 1,
+      wave = WAVES[w - 1];
+    setupWave(w, true);
+    const figs = zonesOf(wave.enemies.length).map((k) => pods[k].querySelector('.er-ce-fig')!);
     const enter = (delay: number) =>
-      reduce
-        ? gsap.set(fig, { opacity: 1, y: 0, scale: 1, filter: 'none' })
+      reduce || quiet
+        ? gsap.set(figs, { opacity: 1, y: 0, scale: 1, filter: 'none' })
         : gsap.fromTo(
-            fig,
+            figs,
             { opacity: 0, y: 30, scale: 0.85, filter: 'brightness(3) blur(4px)' },
             {
               opacity: 1,
@@ -4411,15 +4524,30 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
               duration: 0.9,
               ease: 'power2.out',
               delay,
+              stagger: 0.15,
             },
           );
-    // the comic panel plays first, and she steps in as it falls away
-    if (cueComic('boss')) {
-      gsap.set(fig, { opacity: 0 });
+    if (quiet) {
+      enter(0);
+      return;
+    }
+    // a boss wave: the comic panel plays first, and she steps in as it falls away
+    if (wave.boss && cueComic('boss')) {
+      gsap.set(figs, { opacity: 0 });
       afterComic = () => void enter(0.1);
     } else enter(0.4);
     markSky();
-    S.queue.push([esc(f.name) + ' steps in', `${esc(f.def!.title ?? f.name)} stands alone over five columns`]);
+    const names = wave.enemies.map((e) => esc(e.name));
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+    const first = S.foes[zonesOf(wave.enemies.length)[0]];
+    if (wave.boss)
+      S.queue.push([
+        esc(first.name) + ' steps in',
+        names.length === 1
+          ? `${esc(first.def!.title ?? first.name)} stands alone over five columns`
+          : `with ${names.slice(1).join(' and ')}`,
+      ]);
+    else S.queue.push([`Wave ${w} of ${WAVES.length}`, list]);
     render();
   }
   function endCard(won: boolean) {
@@ -4453,13 +4581,6 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const k = TEST!;
     app.classList.add('er-testing');
     placeTest();
-    for (const z of ZONES) {
-      if (z === k) continue;
-      S.foes[z].alive = false;
-      pods[z].classList.add('er-broken');
-      gsap.set(pods[z].querySelector('.er-ce-fig'), { opacity: 0 });
-    }
-    if (k === 'vexa') nextWave();
     S.queue.length = 0;
     const body = pods[k].querySelector('.er-ce-body');
     if (!testLook.has(k) && body) testLook.set(k, { html: body.innerHTML, cls: pods[k].className });
@@ -4496,9 +4617,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   function testMarks() {
     const k = TEST!,
       f = S.foes[k];
-    root.querySelectorAll<HTMLElement>('[data-test-phase]').forEach((b) =>
-      b.classList.toggle('er-on', Number(b.dataset.testPhase) === (f.phase ?? 0)),
-    );
+    root
+      .querySelectorAll<HTMLElement>('[data-test-phase]')
+      .forEach((b) => b.classList.toggle('er-on', Number(b.dataset.testPhase) === (f.phase ?? 0)));
     const hp = root.querySelector('.er-test-hp');
     if (hp) hp.textContent = `${f.hp} / ${f.max}`;
     const name = root.querySelector('.er-test-name');
@@ -4574,7 +4695,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (!b || testBusy || !TEST) return;
     testBusy = true;
     root.querySelector('.er-test')!.classList.add('er-busy');
-    const run = b.dataset.testPhase != null ? testPhase(Number(b.dataset.testPhase)) : testMove(b.dataset.testMove as EnemyMove | 'idle');
+    const run =
+      b.dataset.testPhase != null
+        ? testPhase(Number(b.dataset.testPhase))
+        : testMove(b.dataset.testMove as EnemyMove | 'idle');
     void run.finally(() => {
       testBusy = false;
       root.querySelector('.er-test')?.classList.remove('er-busy');
@@ -4602,7 +4726,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const charges = HEROES.map((h) => `${esc(h.name)} from ${RUNE_PLURAL[h.rune]}`);
     overlay.innerHTML = `<div class="er-card er-clash-intro"><h1>${esc(o.introTitle)}</h1><p class="er-sub">${esc(o.introSub)}</p>
     <ul>
-      <li><div class="er-mini er-mini-stone">2</div><span>Two waves: first the two side enemies, three columns each. When both fall, the one in the middle steps in alone over five columns.</span></li>
+      <li><div class="er-mini er-mini-stone">${WAVES.length}</div><span>${waveRule(WAVES)}</span></li>
       <li><img src="${IMG.blade}" alt=""><span>Swipe to match 3 or more. Every rune flies straight up its column and hits the enemy above it, for its hero's attack (1 if no hero of that rune fights). Each combo adds 10%.</span></li>
       <li><div class="er-cycle">${ring}</div><span>Factions: Fire beats Nature, Nature beats Frost, Frost beats Fire; Light and Blood beat each other. Strong! does double, Weak half, both ways: her attacks on your heroes too. The rune on each enemy's card is her faction.</span></li>
       <li><img src="${IMG.vial}" alt=""><span>Runes only attack: healing and armor come from the heroes' powers. Runes in a column with no enemy above it fly into open sky: no hit, double charge.</span></li>
@@ -4700,10 +4824,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       hh: {},
       hhMax: {},
       lastTarget: {},
-      foes: CL
-        ? { left: freshEnemy(CL.enemies[0]), vexa: freshEnemy(CL.enemies[1]), right: freshEnemy(CL.enemies[2]) }
-        : { left: freshFoe(F.left), vexa: freshFoe(F.vexa), right: freshFoe(F.right) },
+      // Clash: setupWave fills them in
+      foes: { left: freshFoe(F.left), vexa: freshFoe(F.vexa), right: freshFoe(F.right) },
     };
+    if (CL) setupWave(1, false);
     if (CL) {
       // the party's health split evenly, the remainder to the first heroes
       const each = Math.floor(N.heroHp / HEROES.length);
@@ -4719,17 +4843,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     overlay.hidden = true;
     gsap.set(boss, { opacity: 1, filter: 'none', scale: 1 });
     if (CL) {
-      for (const k of ZONES) {
-        pods[k].classList.remove('er-broken', 'er-ce-raging');
-        pods[k].querySelectorAll<HTMLElement>('.er-shatter').forEach((x) => {
-          x.classList.remove('er-shatter');
-          x.style.animationDuration = '';
-        });
-        gsap.set(pods[k].querySelector('.er-ce-fig'), { opacity: 1, y: 0, scale: 1, filter: 'none' });
-      }
-      // wave 1: the centre enemy waits off the board until both side enemies fall
-      S.foes.vexa.alive = false;
-      app.classList.remove('er-wave2');
+      // the first wave's pods were made fresh above
     } else if (WARDS) {
       pods.left.classList.remove('er-broken');
       pods.right.classList.remove('er-broken');
@@ -4754,7 +4868,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   // Her move sheets and armor strips are decoded now, not on the first hit (2026-12-17, laggy hits: a sheet is a
   // 2000px picture, and decoding one as the blow lands held the frame).
   const warm: HTMLImageElement[] = [];
-  for (const e of CL?.enemies ?? []) {
+  for (const e of WAVES.flatMap((w) => w.enemies)) {
     const srcs = [
       ...Object.values(e.sprite?.moves ?? {}).map((m) => m?.src),
       ...(e.sprite?.armor ?? []).map((a) => a.src),

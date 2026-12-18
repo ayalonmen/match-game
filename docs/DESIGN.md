@@ -112,6 +112,16 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   centre enemy steps in over columns 1-5, with the outer two open sky (`clashSlot`). Each enemy keeps her own health
   (294, 448, 294: 1036 in all, as before), so the fight's total is unchanged. A sprite's `base` (platform width over
   frame width) sizes her so the platform spans her columns; on a short phone the stage's height caps her first.
+- A fight's own waves (2026-12-18, Ayalon's fight setup, approved in the editor mock): `ClashRules.waves`, up to four
+  (`MAX_WAVES`) of one to three (`MAX_IN_WAVE`) enemies each, in order; Hadar's two waves are the default
+  (`wavesOfThree`). A wave splits the seven columns by how many stand in it (`waveSpans` / `waveSlot`): one over the
+  middle five (the edges open sky), two over three each (the middle column open), three over 2, 3 and 2. When a wave
+  is all down the next steps in (the controller makes its pods fresh, `setupWave`, while the last wave's fade out); a
+  `boss` wave plays the comic panel ('boss') and a "steps in" banner, any other a "Wave 2 of 4" banner. Skip goes to
+  the first boss wave after the first, else the last. Ranks (`RANK_STATS`, `enemyOfRank`): Minion, Soldier (the
+  Percher's numbers), Elite, Boss (the Duelist's, with her five armor pieces), so an author picks a rank, not numbers.
+  The party's health carries over every wave, so a long line-up is much harder: `winRate` (the sim, now exported)
+  tells the editor how a node's waves play. `scripts/waves-check.mjs` prints a few line-ups' win rates.
 - Line-up (2026-12-16, Hadar: "use this on the left side / flip side use the second on right"): the Ash Percher on the
   left (ward, Hex), the Velvet Duelist as the boss, the Ember Prowler on the right (ember, Cinder Pounce, 10 and 2
   skulls); the Dusk Skirmisher is out. Both side enemies already turn toward the middle, so neither is mirrored. Then ("make sure they are same size on first
@@ -188,8 +198,8 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   over 1.5s. The fight's pauses (`wait`) now run on GSAP's clock so the whole fight slows with it. None of this with
   reduced motion.
 - Skip to boss (2026-12-17, Hadar: "add a small skip button to get to boss fight"): `skipToBoss` (off by default; the
-  demo turns it on) puts a small "Skip to boss" pill top left during the first wave. It fells both side enemies and
-  brings the boss in, as if the wave had been won; it does nothing while a move is playing out.
+  demo turns it on) puts a small "Skip to boss" pill top left until the boss wave. It fells every wave before hers and
+  brings her in, as if they had been won; it does nothing while a move is playing out.
 - Armor break, freeze and focus (2026-12-17, Hadar picked it from three GIF previews: "I like the zoom and animation,
   no need for text or glowing light"): it replaces the quick slow-down. When a piece breaks, the fight's GSAP clock
   stops (the timeline runs on the wall clock, `playReal`), her figure zooms 1.8x on the piece while the rest darkens,

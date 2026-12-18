@@ -1660,26 +1660,11 @@
   pointer-events: auto;
   cursor: pointer;
 }
-/* two waves (2026-12-16, Hadar: "one showing the left and right demons each on 3 colums size ... After you kill both
-   monsters you play against the boss demon who is on 5 width in the middle") */
-.er-ce[data-foe='left'] {
-  left: 0;
-  width: calc(100% * 3 / 7);
-}
-.er-ce[data-foe='vexa'] {
-  left: calc(100% * 1 / 7);
-  width: calc(100% * 5 / 7);
-}
-.er-ce[data-foe='right'] {
-  left: calc(100% * 4 / 7);
-  width: calc(100% * 3 / 7);
-}
-.er-app:not(.er-wave2) .er-ce[data-foe='vexa'],
-.er-wave2 .er-ce:not([data-foe='vexa']) {
-  visibility: hidden;
-}
-.er-wave2 .er-ce:not([data-foe='vexa']) {
-  transition: visibility 0s 1s;
+/* waves (2026-12-16, Hadar: two waves, the side ones over 3 columns each, then the boss over 5; 2026-12-18, Ayalon:
+   up to four waves of one to three): each pod's left and width come from its columns (controller podHtml). A wave's
+   pods that fell fade out as the next wave's step in. */
+.er-ce.er-ce-gone {
+  pointer-events: none;
 }
 .er-ce.er-el-blade {
   --ec: #cfe2ff;
@@ -1705,7 +1690,7 @@
   height: calc((100% - 52px) * 1.15);
   pointer-events: none;
 }
-.er-ce[data-foe='vexa'] .er-ce-fig {
+.er-ce.er-ce-wide .er-ce-fig {
   left: 2%;
   right: 2%;
   top: 48px;
@@ -2506,7 +2491,7 @@ div.er-ce-flash:not(.er-ce-sprite) {
   letter-spacing: 0.03em;
   cursor: pointer;
 }
-.er-wave2 .er-skip-btn {
+.er-skip-btn[hidden] {
   display: none;
 }
 
