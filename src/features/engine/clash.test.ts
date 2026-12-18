@@ -12,6 +12,10 @@ import {
   blastCells,
   clashForge,
   clashSlot,
+  waveSlot,
+  enemyOfRank,
+  RANK_STATS,
+  MAX_WAVES,
   findGroups,
   key,
   shardCells,
@@ -128,11 +132,12 @@ describe('clash rules', () => {
     expect(N.heroHp).toBe(Math.round(V.heroHp * 1.3));
     expect(V.comboStep).toBe(0.25);
     expect(N.volleyDmg).toBe(V.volleyDmg);
-    expect(N.clash!.enemies.map((e) => e.name)).toEqual(['Percher', 'Duelist', 'Prowler']);
+    expect(N.clash!.waves.map((w) => w.enemies.map((e) => e.name))).toEqual([['Percher', 'Prowler'], ['Duelist']]);
+    expect(N.clash!.waves[1].boss).toBe(true);
     expect(V.clash).toBeUndefined();
   });
   it('difficulty scales the enemies', () => {
-    const hard = clashRulesFor({ difficulty: 'hard' }).clash!.enemies[1],
+    const hard = clashRulesFor({ difficulty: 'hard' }).clash!.waves[1].enemies[0],
       v = CLASH_ENEMIES[1];
     expect(hard.hp).toBe(Math.round(v.hp * 1.25));
     expect(hard.atk).toBe(Math.round(v.atk * 1.15));
@@ -144,6 +149,28 @@ describe('clash waves', () => {
   it('puts the side enemies over 3 columns each, then the centre one over 5', () => {
     expect([0, 1, 2, 3, 4, 5, 6].map((c) => clashSlot(c, 1))).toEqual([0, 0, 0, 1, 2, 2, 2]);
     expect([0, 1, 2, 3, 4, 5, 6].map((c) => clashSlot(c, 2))).toEqual([0, 1, 1, 1, 1, 1, 2]);
+  });
+  it('splits the columns by how many stand in a wave', () => {
+    const at = (n: number) => [0, 1, 2, 3, 4, 5, 6].map((c) => waveSlot(c, n));
+    expect(at(1)).toEqual([-1, 0, 0, 0, 0, 0, -1]);
+    expect(at(2)).toEqual([0, 0, 0, -1, 1, 1, 1]);
+    expect(at(3)).toEqual([0, 0, 1, 1, 1, 2, 2]);
+  });
+  it("takes a fight's own waves: at most four, one to three enemies each", () => {
+    const e = enemyOfRank('minion', { name: 'Rat', element: 'vial' });
+    const waves = Array.from({ length: 6 }, () => ({ enemies: [e, e, e, e] }));
+    const W = clashRulesFor({ waves: [{ enemies: [] }, ...waves] }).clash!.waves;
+    expect(W.length).toBe(MAX_WAVES);
+    expect(W.every((w) => w.enemies.length === 3)).toBe(true);
+    expect(clashRulesFor({ waves: [] }).clash!.waves.length).toBe(2); // none given: Hadar's
+  });
+  it('gives each rank its numbers, keeping her own name and look', () => {
+    const b = enemyOfRank('boss', { name: 'Saevra', element: 'ruby', sprite: { src: 's.webp' } });
+    expect(b.name).toBe('Saevra');
+    expect(b.hp).toBe(RANK_STATS.boss.hp);
+    expect(b.armor).toEqual(RANK_STATS.boss.armor);
+    expect(b.sprite?.src).toBe('s.webp');
+    expect(enemyOfRank('minion', { name: 'x', element: 'ember' }).hp).toBeLessThan(RANK_STATS.soldier.hp);
   });
 });
 

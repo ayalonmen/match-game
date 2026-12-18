@@ -11,7 +11,8 @@ import {
   chargeAfterTurn,
   chargePerRune,
   clashForge,
-  clashSlot,
+  waveSlot,
+  type EnemyDef,
   runeHit,
   shardCells,
 } from './clash';
@@ -23,7 +24,7 @@ import type { Rules } from './rules';
   A fast, headless Clash fight for balancing (2026-12-16, Hadar: "I want the balance to be 50% victory for normal
   player"; the plan they approved: a "normal player" bot, thousands of fights, one strength multiplier searched to a
   50% win rate). It follows the controller's rules without the animation: the board dropping upward, cascades at +10%
-  each, cross runes and shards, open sky, factions, each hero's own health, the two waves, enemy countdowns, charge
+  each, cross runes and shards, open sky, factions, each hero's own health, the waves, enemy countdowns, charge
   bars and specials, and the four powers. Small things the screen adds (lock-on aiming) are left out.
 */
 
@@ -70,8 +71,8 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
   let armor = 0;
   const up = (i: number) => hh[i] > 0;
   const fielded = (t: Rune) => PARTY.some((h, i) => h.rune === t && up(i));
-  // enemies: 0 left, 1 centre, 2 right
-  const foes = C.enemies.map((e) => ({
+  // the wave's enemies, left to right
+  const fresh = (e: EnemyDef) => ({
     def: e,
     base: e,
     phases: phaseOrder(e.phases),
@@ -85,13 +86,14 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
     burn: 0,
     alive: true,
     last: -1,
-  }));
-  let wave: 1 | 2 = 1;
-  foes[1].alive = false;
-  const enemyAt = (c: number) => foes[clashSlot(c, wave)];
-  const allDead = () => foes.every((f) => !f.alive) && wave === 2;
-  const hurtFoe = (i: number, d: number) => {
-    const f = foes[i];
+  });
+  type SimFoe = ReturnType<typeof fresh>;
+  let wave = 0;
+  let foes: SimFoe[] = C.waves[0].enemies.map(fresh);
+  const lastWave = C.waves.length - 1;
+  const enemyAt = (c: number): SimFoe | undefined => foes[waveSlot(c, foes.length)];
+  const allDead = () => foes.every((f) => !f.alive) && wave === lastWave;
+  const hurtFoe = (f: SimFoe, d: number) => {
     if (!f.alive) return;
     const r = soak(f.armor, f.hp, Math.max(1, Math.round(d)));
     f.armor = r.armor;
@@ -104,10 +106,8 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
       f.burn = 0;
       f.mana = 0;
     }
-    if (wave === 1 && !foes[0].alive && !foes[2].alive) {
-      wave = 2;
-      foes[1].alive = true;
-    }
+    // the wave is down: the next one steps in
+    if (wave < lastWave && foes.every((x) => !x.alive)) foes = C.waves[++wave].enemies.map(fresh);
   };
   const addCharge = (t: Rune, n: number, mult = 1) => {
     const per = chargePerRune(t, C) * n * mult;
@@ -129,22 +129,21 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
 
   /** Every rune in `cells` flies up its column (skulls just break); returns nothing, applies hits and charge. */
   function strikeCells(cells: number[], m: number) {
-    const dmg = [0, 0, 0];
+    const dmg = new Map<SimFoe, number>();
     for (const k of cells) {
       const [r, c] = rc(k),
         cell = g[r][c];
       if (!cell || cell.t === 'skull') continue;
       const t = cell.t,
-        i = clashSlot(c, wave),
-        f = foes[i];
-      if (!f.alive) addCharge(t, 1, C.openSkyCharge);
+        f = enemyAt(c);
+      if (!f?.alive) addCharge(t, 1, C.openSkyCharge);
       else {
-        dmg[i] += runeHit(t, 1, m, f.def.element, C, fielded(t)).dmg;
+        dmg.set(f, (dmg.get(f) ?? 0) + runeHit(t, 1, m, f.def.element, C, fielded(t)).dmg);
         f.hits++;
         addCharge(t, 1);
       }
     }
-    dmg.forEach((d, i) => d && hurtFoe(i, d));
+    dmg.forEach((d, f) => d && hurtFoe(f, d));
   }
   /** Runes slide up to fill the gaps; new ones come in from below. */
   function collapse() {
@@ -230,7 +229,7 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
       if (f.alive && f.burn > 0) {
         const d = N.burnPerStack * f.burn;
         f.burn--;
-        hurtFoe(foes.indexOf(f), d);
+        hurtFoe(f, d);
         if (allDead()) return;
       }
     for (const f of foes) {
@@ -274,11 +273,11 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
       foes.forEach((f) => f.cd++);
     } else if (id === 'mara') {
       for (let v = 0; v < N.volley; v++) {
-        const live = foes.map((_, j) => j).filter((j) => foes[j].alive);
+        const live = foes.filter((x) => x.alive);
         if (!live.length) break;
-        const j = live[rand(live.length)];
-        hurtFoe(j, v === N.volley - 1 ? N.volleyDmg * 2 : N.volleyDmg);
-        if (foes[j].alive) foes[j].burn++;
+        const f = live[rand(live.length)];
+        hurtFoe(f, v === N.volley - 1 ? N.volleyDmg * 2 : N.volleyDmg);
+        if (f.alive) f.burn++;
       }
     } else {
       heal(N.herbs);
@@ -293,7 +292,7 @@ export function simulateClash(N: Rules, seed: number, P: PlayerModel = NORMAL_PL
       for (const k of x.cells) {
         const c = rc(k)[1],
           f = enemyAt(c);
-        d += f.alive ? runeHit(x.t, 1, 1, f.def.element, C, fielded(x.t)).dmg : 2;
+        d += f?.alive ? runeHit(x.t, 1, 1, f.def.element, C, fielded(x.t)).dmg : 2;
       }
     return d + gr.reduce((n, x) => n + (x.cells.length >= 4 ? 15 : 0), 0);
   }
@@ -355,14 +354,27 @@ export function scaleEnemies(N: Rules, k: number): Rules {
     ...N,
     clash: {
       ...C,
-      enemies: C.enemies.map((e) => ({
-        ...e,
-        hp: s(e.hp)!,
-        armor: e.armor?.map((a) => s(a)!),
-        atk: s(e.atk)!,
-        rageAtk: s(e.rageAtk),
-        special: { ...e.special, dmg: s(e.special.dmg) },
-      })) as typeof C.enemies,
+      waves: C.waves.map((w) => ({
+        ...w,
+        enemies: w.enemies.map((e) => ({
+          ...e,
+          hp: s(e.hp)!,
+          armor: e.armor?.map((a) => s(a)!),
+          atk: s(e.atk)!,
+          rageAtk: s(e.rageAtk),
+          special: { ...e.special, dmg: s(e.special.dmg) },
+        })),
+      })),
     },
   };
+}
+
+/**
+ * The share of `fights` simulated fights a normal player wins (2026-12-18, for the editor's win rate on a Battle
+ * node's own waves). Seeded, so the same rules always give the same answer.
+ */
+export function winRate(N: Rules, fights = 300, seed0 = 1, P: PlayerModel = NORMAL_PLAYER): number {
+  let w = 0;
+  for (let i = 0; i < fights; i++) if (simulateClash(N, seed0 + i, P).won) w++;
+  return w / fights;
 }

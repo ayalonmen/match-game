@@ -1,6 +1,21 @@
 import { useEffect, useRef } from 'react';
-import { clashRulesFor, rulesFor, type Difficulty, type EnemyDef, type FateId, type Rules } from '../engine';
-import { mountBattle, type BattleHandle, type BattleResult, type ComicPanel, type FigureFraming } from './controller';
+import {
+  clashRulesFor,
+  rulesFor,
+  type ClashWave,
+  type Difficulty,
+  type EnemyDef,
+  type FateId,
+  type Rules,
+} from '../engine';
+import {
+  mountBattle,
+  type BattleHandle,
+  type BattleResult,
+  type ComicPanel,
+  type FigureFraming,
+  type TestPick,
+} from './controller';
 import { partyFor, type HeroId, type PartyOverrides } from './heroes';
 import { CLASH_BACKGROUND, CLASH_LINEUP } from './clash-lineup';
 import vexaImg from './assets/vexa.webp';
@@ -31,6 +46,12 @@ export interface RuneBattleProps {
   /** Clash: the three enemies, left to right (default Hadar's line-up, `CLASH_LINEUP`: the Ash Percher, the Velvet
    * Duelist and the Ember Prowler). A `sprite` with one frame is a still picture, such as a miniature on its stand. */
   enemies?: [EnemyDef, EnemyDef, EnemyDef];
+  /**
+   * Clash: the fight's own waves (2026-12-18, Ayalon's fight setup), wins over `enemies`: up to four, each one to
+   * three enemies split over the seven columns (one: the middle five; two: three each; three: 2, 3 and 2). A `boss`
+   * wave plays the comic panel ('boss') as it steps in. `enemyOfRank` makes an enemy from a rank.
+   */
+  waves?: ClashWave[];
   difficulty?: Difficulty;
   /** Every number, for a host that tunes the fight itself; wins over wards / difficulty. */
   rules?: Rules;
@@ -71,9 +92,11 @@ export interface RuneBattleProps {
   skipToBoss?: boolean;
   /**
    * Clash test bench (2026-12-17, Ayalon): only this enemy on the board, she never attacks, and a panel of buttons
-   * plays her moves (idle, hit, attack, falls) and takes her to each phase mark, playing the change.
+   * plays her moves (idle, hit, attack, falls) and takes her to each phase mark, playing the change. 'left' / 'right'
+   * the first wave's first / last enemy, 'boss' the boss wave's (else the last wave's), a number any enemy, counting
+   * through the waves in order. She stands alone over the middle five columns.
    */
-  testEnemy?: 'left' | 'boss' | 'right';
+  testEnemy?: TestPick;
   /** No sound (follow the host's own sound setting). */
   muted?: boolean;
   /**
@@ -134,6 +157,7 @@ export function RuneBattle(props: RuneBattleProps) {
     wards = true,
     mode = 'classic',
     enemies,
+    waves,
     difficulty = 'normal',
     rules,
     party,
@@ -170,6 +194,7 @@ export function RuneBattle(props: RuneBattleProps) {
     wards,
     mode,
     enemies,
+    waves,
     difficulty,
     rules,
     party,
@@ -205,7 +230,7 @@ export function RuneBattle(props: RuneBattleProps) {
       rules:
         s.rules ??
         (clash
-          ? clashRulesFor({ difficulty: s.difficulty, enemies: s.enemies ?? CLASH_LINEUP })
+          ? clashRulesFor({ difficulty: s.difficulty, waves: s.waves, enemies: s.enemies ?? CLASH_LINEUP })
           : rulesFor({ wards: s.wards, difficulty: s.difficulty, enemyName: s.enemyName })),
       heroes: partyFor(s.party, s.members),
       enemyName: s.enemyName!,
@@ -228,7 +253,7 @@ export function RuneBattle(props: RuneBattleProps) {
       introSub: s.introSub ?? `Fight ${s.enemyName}`,
       devTools: !!s.devTools,
       skipToBoss: !!s.skipToBoss,
-      testEnemy: s.testEnemy === 'boss' ? 'vexa' : s.testEnemy,
+      testEnemy: s.testEnemy,
       muted: !!s.muted,
       d10Damage: s.d10Damage,
       d20Fates: s.d20Fates,

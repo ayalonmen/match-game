@@ -14,6 +14,7 @@ export {
   type FigureFraming,
   type ComicPanel,
   type ComicMoment,
+  type TestPick,
 } from './features/battle';
 export {
   rulesFor,
@@ -36,6 +37,18 @@ export {
   type Faction,
   CLASH_WAVES,
   clashSlot,
+  type ClashWave,
+  waveSpans,
+  waveSlot,
+  wavesOfThree,
+  cleanWaves,
+  MAX_WAVES,
+  MAX_IN_WAVE,
+  type Rank,
+  RANKS,
+  RANK_NAME,
+  RANK_STATS,
+  enemyOfRank,
   type ClashRules,
   type EnemyDef,
   type EnemySprite,
@@ -54,3 +67,5 @@ export {
   type Difficulty,
   type BattleTier,
 } from './features/engine';
+// the balance sim: a normal player's win rate for a fight's rules (the editor's win rate)
+export { winRate, simulateClash, NORMAL_PLAYER, type PlayerModel, type SimResult } from './features/engine';

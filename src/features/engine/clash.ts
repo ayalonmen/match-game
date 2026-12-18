@@ -255,9 +255,130 @@ export interface SpriteMove {
   aspect?: number;
 }
 
+/**
+ * One wave of enemies (2026-12-18, Ayalon's fight setup: up to four waves of one to three enemies each). They stand
+ * over the board left to right, splitting its seven columns by how many there are (`waveSpans`); the next wave steps
+ * in when all of them fall.
+ */
+export interface ClashWave {
+  enemies: EnemyDef[];
+  /** A boss wave: the banner calls her in by name, and the Battle node's comic panel ('boss') plays before it. */
+  boss?: boolean;
+}
+
+/** At most this many waves, and enemies in one. */
+export const MAX_WAVES = 4;
+export const MAX_IN_WAVE = 3;
+
+/**
+ * The columns each enemy of a wave of `n` stands over, [first, last]: one over the middle five (the edges are open
+ * sky), two over three each with the middle column open, three over two, three and two.
+ */
+export function waveSpans(n: number): [number, number][] {
+  if (n <= 1) return [[1, 5]];
+  if (n === 2)
+    return [
+      [0, 2],
+      [4, 6],
+    ];
+  return [
+    [0, 1],
+    [2, 4],
+    [5, 6],
+  ];
+}
+
+/** Which enemy of a wave of `n` stands over column `c` (an index into the wave's enemies), or -1 for open sky. */
+export function waveSlot(c: number, n: number): number {
+  return waveSpans(n).findIndex(([a, b]) => c >= a && c <= b);
+}
+
+/** Hadar's line-up as waves: the two side enemies, then the centre one alone (the boss). */
+export function wavesOfThree(enemies: readonly [EnemyDef, EnemyDef, EnemyDef]): ClashWave[] {
+  return [{ enemies: [enemies[0], enemies[2]] }, { enemies: [enemies[1]], boss: true }];
+}
+
+/** Waves as a fight takes them: at most `MAX_WAVES`, each with one to `MAX_IN_WAVE` enemies, empty ones left out. */
+export function cleanWaves(waves: readonly ClashWave[]): ClashWave[] {
+  return waves
+    .map((w) => ({ ...w, enemies: w.enemies.slice(0, MAX_IN_WAVE) }))
+    .filter((w) => w.enemies.length)
+    .slice(0, MAX_WAVES);
+}
+
+/**
+ * Ranks (2026-12-18, Ayalon's fight setup): an enemy's strength in a wave, so the author picks Minion / Soldier /
+ * Elite / Boss and not numbers. Soldier and Boss are Hadar's balanced Percher and Duelist; Minion and Elite sit either
+ * side of the Soldier.
+ */
+export type Rank = 'minion' | 'soldier' | 'elite' | 'boss';
+export const RANKS: readonly Rank[] = ['minion', 'soldier', 'elite', 'boss'];
+export const RANK_NAME: Record<Rank, string> = { minion: 'Minion', soldier: 'Soldier', elite: 'Elite', boss: 'Boss' };
+export const RANK_STATS: Record<Rank, Pick<EnemyDef, 'hp' | 'atk' | 'every' | 'rageAtk' | 'armor' | 'special'>> = {
+  minion: {
+    hp: 230,
+    atk: 6,
+    every: 2,
+    special: { name: 'Quick Cut', text: 'hits one hero twice for 7', dmg: 7, pattern: 'double' },
+  },
+  soldier: {
+    hp: 420,
+    atk: 9,
+    every: 2,
+    special: {
+      name: 'Twin Talons',
+      text: 'hits one hero twice for 10, +15% charge to her allies',
+      dmg: 10,
+      pattern: 'double',
+      allyCharge: 15,
+    },
+  },
+  elite: {
+    hp: 560,
+    atk: 11,
+    every: 2,
+    rageAtk: 14,
+    special: {
+      name: 'Cinder Pounce',
+      text: '13 damage to two heroes, 2 runes to skulls',
+      dmg: 13,
+      pattern: 'pair',
+      curse: 2,
+    },
+  },
+  boss: {
+    hp: 385,
+    armor: [24, 28, 28, 40, 51],
+    atk: 14,
+    every: 3,
+    rageAtk: 19,
+    special: { name: 'Soul Lash', text: '13 damage to every hero', dmg: 13, pattern: 'all' },
+  },
+};
+
+/**
+ * An enemy of a rank: her own name, faction, look and phases, with the rank's health, armor, attacks and special
+ * (any numbers `e` carries are replaced).
+ */
+export function enemyOfRank(
+  rank: Rank,
+  e: Omit<EnemyDef, 'hp' | 'atk' | 'every' | 'special'> & Partial<Pick<EnemyDef, 'hp' | 'atk' | 'every' | 'special'>>,
+): EnemyDef {
+  const r = RANK_STATS[rank];
+  return {
+    ...e,
+    hp: r.hp,
+    atk: r.atk,
+    every: r.every,
+    rageAtk: r.rageAtk,
+    armor: r.armor && [...r.armor],
+    special: { ...r.special },
+  };
+}
+
 export interface ClashRules {
-  /** Left (columns 0-1), centre (2-4), right (5-6). */
-  enemies: [EnemyDef, EnemyDef, EnemyDef];
+  /** The waves, in order (default Hadar's: the two side enemies, then the centre one alone). */
+  waves: ClashWave[];
   /** Attack per rune, from the hero who fights with it; a rune with no hero of its kind in the party hits for
    * `unfieldedAtk` (rubies have no hero). */
   atk: Record<Rune, number>;
@@ -330,7 +451,7 @@ export const CLASH_ENEMIES: [EnemyDef, EnemyDef, EnemyDef] = [
 /** The party's health in Clash (2026-12-16, Hadar: "make the enemies 30% weaker and me 30% more HP"): 140 x 1.3. */
 export const CLASH_PARTY_HP = 182;
 
-export const CLASH_DEFAULTS: Omit<ClashRules, 'enemies'> = {
+export const CLASH_DEFAULTS: Omit<ClashRules, 'waves'> = {
   atk: { blade: 10, ember: 9, ward: 6, vial: 6, ruby: 1 },
   unfieldedAtk: 1,
   comboStep: 0.1,
@@ -345,8 +466,23 @@ export const CLASH_DEFAULTS: Omit<ClashRules, 'enemies'> = {
 
 export interface ClashOptions {
   difficulty?: Difficulty;
-  /** The three enemies (default CLASH_ENEMIES). */
+  /** The waves (wins over `enemies`). */
+  waves?: ClashWave[];
+  /** Hadar's three (default CLASH_ENEMIES): the left and right ones first, then the centre one alone. */
   enemies?: [EnemyDef, EnemyDef, EnemyDef];
+}
+
+/** An enemy at a difficulty: health, armor and damage scaled. */
+function atDifficulty(e: EnemyDef, d: { hp: number; dmg: number }): EnemyDef {
+  const dmg = (n: number | undefined) => (n == null ? n : Math.round(n * d.dmg));
+  return {
+    ...e,
+    hp: Math.round(e.hp * d.hp),
+    armor: e.armor?.map((a) => Math.round(a * d.hp)),
+    atk: dmg(e.atk)!,
+    rageAtk: dmg(e.rageAtk),
+    special: { ...e.special, dmg: dmg(e.special.dmg) },
+  };
 }
 
 /**
@@ -355,21 +491,18 @@ export interface ClashOptions {
  */
 export function clashRulesFor(opts: ClashOptions = {}): Rules {
   const d = DIFFICULTY[opts.difficulty ?? 'normal'];
-  const dmg = (n: number | undefined) => (n == null ? n : Math.round(n * d.dmg));
-  const enemies = (opts.enemies ?? CLASH_ENEMIES).map((e) => ({
-    ...e,
-    hp: Math.round(e.hp * d.hp),
-    armor: e.armor?.map((a) => Math.round(a * d.hp)),
-    atk: dmg(e.atk)!,
-    rageAtk: dmg(e.rageAtk),
-    special: { ...e.special, dmg: dmg(e.special.dmg) },
-  })) as ClashRules['enemies'];
-  const base = rulesFor({ wards: true, difficulty: opts.difficulty, enemyName: enemies[1].name });
+  const given = opts.waves ? cleanWaves(opts.waves) : [];
+  const waves = (given.length ? given : wavesOfThree(opts.enemies ?? CLASH_ENEMIES)).map((w) => ({
+    ...w,
+    enemies: w.enemies.map((e) => atDifficulty(e, d)),
+  }));
+  const last = waves[waves.length - 1].enemies[0];
+  const base = rulesFor({ wards: true, difficulty: opts.difficulty, enemyName: last.name });
   return {
     ...base,
     heroHp: CLASH_PARTY_HP,
     comboStep: CLASH_DEFAULTS.comboStep,
-    clash: { ...CLASH_DEFAULTS, enemies },
+    clash: { ...CLASH_DEFAULTS, waves },
   };
 }
 
@@ -443,9 +576,10 @@ export function basicAttack(e: Pick<EnemyDef, 'atk' | 'rageAtk'>, hp: number, ma
  * the enemy named for a column no one stands over is not in the fight, so its runes fly into open sky (wave 1: the
  * middle column; wave 2: the two outer ones).
  */
+/** @deprecated Hadar's two waves only; use `waveSlot`. */
 export function clashSlot(c: number, wave: 1 | 2): 0 | 1 | 2 {
   if (wave === 1) return c <= 2 ? 0 : c >= 4 ? 2 : 1;
   return c <= 0 ? 0 : c >= 6 ? 2 : 1;
 }
-/** Which enemies fight in each wave. */
+/** Which of Hadar's three fight in each wave (the default waves; `ClashRules.waves` holds a fight's own). */
 export const CLASH_WAVES: readonly (readonly (0 | 1 | 2)[])[] = [[0, 2], [1]];

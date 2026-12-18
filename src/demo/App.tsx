@@ -2,6 +2,8 @@ import {
   CLASH_LINEUP,
   CLASH_BACKGROUND,
   RuneBattle,
+  enemyOfRank,
+  type ClashWave,
   type ComicMoment,
   type ComicPanel,
   type Difficulty,
@@ -46,6 +48,26 @@ function bossTo(f: number) {
   if (f === 0 && v.armor) v.armor = v.armor.map(() => 0);
 }
 const clashEnemies = CLASH_LINEUP;
+// ?waves=3,2,1b: the fight's own waves (2026-12-18), how many in each, b for a boss wave (the Duelist, rank boss);
+// the others are the Percher and the Prowler by turns, as soldiers (m after the count: minions, e: elites).
+const clashWaves: ClashWave[] | undefined = q.get('waves')
+  ? q
+      .get('waves')!
+      .split(',')
+      .map((w) => {
+        const n = Math.max(1, Math.min(3, parseInt(w) || 1)),
+          boss = w.includes('b'),
+          rank = w.includes('m') ? 'minion' : w.includes('e') ? 'elite' : 'soldier';
+        const [p, d, r] = CLASH_LINEUP;
+        return {
+          boss,
+          enemies: Array.from({ length: n }, (_, i) => {
+            const mid = boss && i === Math.floor((n - 1) / 2);
+            return enemyOfRank(mid ? 'boss' : rank, mid ? d : i % 2 ? r : p);
+          }),
+        };
+      })
+  : undefined;
 
 export function App() {
   if (clash)
@@ -59,10 +81,11 @@ export function App() {
         <RuneBattle
           mode="clash"
           enemies={clashEnemies}
+          waves={clashWaves}
           background={CLASH_BACKGROUND}
           difficulty={difficulty}
           seed={seed}
-          introSub="Two waves"
+          introSub={clashWaves ? `${clashWaves.length} waves` : 'Two waves'}
           tutorial={!q.has('notut')}
           devTools={q.has('dev')}
           skipToBoss
