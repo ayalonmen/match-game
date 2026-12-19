@@ -711,6 +711,17 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       });
       calls.add(t);
     });
+  /** Waits (up to 400 ms) until a picture is decoded, so swapping it in shows no empty frame. */
+  const decoded = (src: string) => {
+    const im = new Image();
+    im.src = src;
+    return Promise.race([
+      im.decode?.().catch(() => undefined) ?? Promise.resolve(),
+      new Promise<void>((r) => window.setTimeout(r, 400)),
+    ]);
+  };
+  /** Waits until what was just changed on the page has been painted (two animation frames). */
+  const painted = () => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
   const tw = (t: gsap.TweenTarget, v: gsap.TweenVars) =>
     new Promise<void>((r) => {
       gsap.to(t, {
@@ -1244,19 +1255,31 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           size: 2 + Math.random() * 4,
           col: FIRE[i % 4],
         });
-      const ms = p.change ? playSheet(k, p.change) : 0;
+      // the change holds its last frame until her new figure is up (2026-12-19, Ayalon saw a gap: the old idle came
+      // back for a moment between the change and the new idle, as the CSS sheet and the GSAP wait run on two clocks)
+      const ms = p.change ? playSheet(k, p.change, true) : 0;
       gsap.to(body, { filter: 'none', scale: 1, duration: 0.45, ease: 'power2.out' });
       if (ms) await wait(ms);
     }
-    becomePhase(k, n);
+    const next = phaseDef(f.base, p, f.def!).sprite;
+    if (next?.src) await decoded(next.src);
+    if (dead || !f.alive) return;
+    const held = pod.querySelector<HTMLElement>('.er-ce-move');
+    becomePhase(k, n, held);
+    if (held) {
+      // the new idle starts from its first frame under the held one; the held frame goes once it has painted
+      await painted();
+      held.remove();
+    }
     const def = f.def!;
     if (!reduce && body) gsap.fromTo(body, { scale: 1.12 }, { scale: 1, duration: 0.5, ease: 'back.out(2)' });
     render();
     banner(esc(def.name), esc(p.banner ?? (def.title ? def.title : 'She changes')));
     await wait(1400);
   }
-  /** Clash: she becomes phase n's self at once (name, rune, figure, attacks), no show. */
-  function becomePhase(k: Zone, n: number) {
+  /** Clash: she becomes phase n's self at once (name, rune, figure, attacks), no show. `held`: a change sheet's last
+   * frame still showing over her, which the caller takes away once the new figure has painted. */
+  function becomePhase(k: Zone, n: number, held?: HTMLElement | null) {
     const f = S.foes[k];
     const p = f.phases?.[n];
     if (!p || !f.base) return;
@@ -1278,8 +1301,17 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const nm = pod.querySelector('.er-ce-name');
     if (nm) nm.textContent = def.name;
     pod.setAttribute('aria-label', `${def.name}: aim powers here`);
-    pod.querySelector('.er-ce-move')?.remove();
-    pod.querySelector<HTMLElement>('.er-ce-sprite.er-ce-img')?.style.setProperty('visibility', '');
+    pod.querySelectorAll('.er-ce-move').forEach((m) => m !== held && m.remove());
+    const idle = pod.querySelector<HTMLElement>('.er-ce-sprite.er-ce-img');
+    if (idle) {
+      idle.style.visibility = '';
+      if (held) {
+        // her new loop from its first frame, so it carries on from where the change ended
+        idle.style.animation = 'none';
+        void idle.offsetWidth;
+        idle.style.animation = '';
+      }
+    }
   }
   /** Clash: her figure becomes `sp` (a phase's): the idle sheet and its flash, keeping her armor pieces on top. */
   function setFigure(k: Zone, sp: EnemySprite, name: string) {
