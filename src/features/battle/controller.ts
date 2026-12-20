@@ -182,7 +182,7 @@ export type Zone = 'left' | 'vexa' | 'right';
 /** A cut-in clip shown mid-fight in a slanted comic panel; the fight waits until it ends or is skipped. */
 export type ComicMoment = 'boss' | 'half' | 'final';
 export interface ComicPanel {
-  /** The clip (any shape; it fills the panel). */
+  /** The clip, any shape: the panel takes its shape, so all of it shows (inside the screen's room). */
   src: string;
   /**
    * When it plays, once per fight: 'boss' as the boss steps in for the second wave (Clash; the default there), 'half'
@@ -400,6 +400,14 @@ function mountComic(app: HTMLElement, c: ComicPanel) {
     <button type="button" class="er-comic-skip">Skip ›</button>`;
   app.appendChild(el);
   const q = <T extends Element = HTMLElement>(s: string) => el.querySelector(s) as T;
+  // the panel takes the clip's own shape, so the whole clip shows (2026-12-20, Ayalon: a tall clip was cut too much)
+  const video = q<HTMLVideoElement>('.er-comic-video');
+  const shape = () => {
+    if (video.videoWidth && video.videoHeight)
+      el.style.setProperty('--er-comic-ar', String(video.videoWidth / video.videoHeight));
+  };
+  video.addEventListener('loadedmetadata', shape);
+  shape();
   return {
     el,
     dim: q('.er-comic-dim'),

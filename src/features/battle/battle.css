@@ -2514,6 +2514,7 @@ div.er-ce-flash:not(.er-ce-sprite) {
 .er-comic {
   position: absolute;
   inset: 0;
+  container-type: size;
   z-index: 40;
   display: grid;
   place-items: center;
@@ -2550,16 +2551,17 @@ div.er-ce-flash:not(.er-ce-sprite) {
 }
 .er-comic-panel {
   position: relative;
-  width: 92%;
-  aspect-ratio: 4 / 3.3;
+  /* the clip's own shape (--er-comic-ar, set once it loads), as wide as fits: 92% of the width, 74% of the height */
+  aspect-ratio: var(--er-comic-ar, 1.2);
+  width: min(92cqw, calc(74cqh * var(--er-comic-ar, 1.2)));
   filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.7));
   will-change: transform, opacity;
 }
-/* white paper edge, then the black ink line, then the clip: three slanted cuts of the same shape */
+/* white paper edge, then the black ink line: two slanted cuts of the same shape. The clip sits straight inside the
+   ink, clear of the slant, so none of it is cut off (2026-12-20). */
 .er-comic-panel::before,
-.er-comic-ink,
-.er-comic-art {
-  clip-path: polygon(3% 7%, 100% 0%, 96% 93%, 0% 100%);
+.er-comic-ink {
+  clip-path: polygon(2% 3.5%, 100% 0%, 98% 96.5%, 0% 100%);
 }
 .er-comic-panel::before {
   content: '';
@@ -2574,14 +2576,14 @@ div.er-ce-flash:not(.er-ce-sprite) {
 }
 .er-comic-art {
   position: absolute;
-  inset: 5px;
+  inset: calc(3.5% + 4px) calc(2% + 4px);
   background: #000;
   overflow: hidden;
 }
 .er-comic-video {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 /* print halftone over the clip */
@@ -2596,7 +2598,9 @@ div.er-ce-flash:not(.er-ce-sprite) {
 .er-comic-cap {
   position: absolute;
   left: 2%;
-  top: -4%;
+  /* over the panel's top edge, mostly above the clip, whatever the clip's shape */
+  top: 0;
+  translate: 0 -70%;
   max-width: 62%;
   padding: 7px 11px 8px;
   background: #f3d57a;
@@ -2609,7 +2613,8 @@ div.er-ce-flash:not(.er-ce-sprite) {
 .er-comic-sfx {
   position: absolute;
   right: 3%;
-  bottom: -9%;
+  bottom: 0;
+  translate: 0 55%;
   font-family: var(--display);
   font-size: 46px;
   line-height: 1;
@@ -2662,10 +2667,12 @@ div.er-ce-flash:not(.er-ce-sprite) {
 .er-comic-full .er-comic-cap {
   left: 14px;
   top: calc(14px + env(safe-area-inset-top));
+  translate: none;
 }
 .er-comic-full .er-comic-sfx {
   right: 18px;
   bottom: 70px;
+  translate: none;
 }
 
 /* Clash test bench (testEnemy, 2026-12-17): her moves and phases on buttons */
