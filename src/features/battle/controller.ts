@@ -1239,9 +1239,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       ring = pod.querySelector('.er-ce-ring'),
       [x, y] = foeXY(k);
     if (!reduce && body) {
+      // straight into her change (2026-12-20, Ayalon: no flare, no swelling or shrinking, just the change video);
+      // the ring and a few embers mark the moment
       tone(220, 0.5, 'sawtooth', 0.07, 0.5);
-      shake(1.2);
-      await tw(body, { filter: 'brightness(2.6) saturate(0.4)', scale: 1.06, duration: 0.35, ease: 'power2.in' });
       if (ring)
         gsap.fromTo(ring, { opacity: 1, scale: 0.6 }, { opacity: 0, scale: 1.5, duration: 0.9, ease: 'power2.out' });
       for (let i = 0; i < 30; i++)
@@ -1258,7 +1258,6 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       // the change holds its last frame until her new figure is up (2026-12-19, Ayalon saw a gap: the old idle came
       // back for a moment between the change and the new idle, as the CSS sheet and the GSAP wait run on two clocks)
       const ms = p.change ? playSheet(k, p.change, true) : 0;
-      gsap.to(body, { filter: 'none', scale: 1, duration: 0.45, ease: 'power2.out' });
       if (ms) await wait(ms);
     }
     const next = phaseDef(f.base, p, f.def!).sprite;
@@ -1272,7 +1271,6 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       held.remove();
     }
     const def = f.def!;
-    if (!reduce && body) gsap.fromTo(body, { scale: 1.12 }, { scale: 1, duration: 0.5, ease: 'back.out(2)' });
     render();
     banner(esc(def.name), esc(p.banner ?? (def.title ? def.title : 'She changes')));
     await wait(1400);
