@@ -2029,11 +2029,19 @@ div.er-ce-flash:not(.er-ce-sprite) {
 /* the trail behind a flying rune (ghosts and streaks) is drawn on the particle canvas since 2026-12-17 */
 /* Clash (2026-12-16, Hadar's sprite sheets): animated cutouts on their stone bases, as in Empires & Puzzles, each
    one's card under her base. Each is sized so her platform spans her columns ("make sure the size is by the size of
-   the platform"), unless the stage is too short for that. */
+   the platform"), unless the stage is too short for that. 2026-12-25 (Ayalon: "more space for the character"): she
+   may grow to --er-grow times that, past her columns, as far as the stage's height lets her. */
+.er-ce.er-ce-sp {
+  --er-grow: 1.6;
+}
+/* a boss over five columns is already near the screen's width: a little less, so her wings stay on it */
+.er-ce.er-ce-sp.er-ce-wide {
+  --er-grow: 1.35;
+}
 .er-ce.er-ce-sp .er-ce-fig {
-  left: calc(50% - 50% / var(--sp-base, 1));
+  left: calc(50% - 50% * var(--er-grow) / var(--sp-base, 1));
   right: auto;
-  width: calc(100% / var(--sp-base, 1));
+  width: calc(100% * var(--er-grow) / var(--sp-base, 1));
   top: 0;
   height: auto;
   bottom: 40px;
@@ -2288,11 +2296,15 @@ div.er-ce-flash:not(.er-ce-sprite) {
   margin: 0 auto;
   max-width: 100%;
 }
+/* the names and powers follow the card's width (2026-12-25: the cards got smaller to give the enemies room) */
+.er-clash .er-hc {
+  container-type: inline-size;
+}
 .er-clash .er-hc .er-nm {
-  font-size: 14px;
+  font-size: min(14px, 17cqw);
 }
 .er-clash .er-hc .er-pw {
-  font-size: 9px;
+  font-size: min(9px, 11cqw);
 }
 /* ready: flames of her own colour lick up around the card, in place of the pulse (Hadar: "make a burning effect
    around them instead of growing in size. each flames by the hero own color") */

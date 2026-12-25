@@ -122,6 +122,12 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   Percher's numbers), Elite, Boss (the Duelist's, with her five armor pieces), so an author picks a rank, not numbers.
   The party's health carries over every wave, so a long line-up is much harder: `winRate` (the sim, now exported)
   tells the editor how a node's waves play. `scripts/waves-check.mjs` prints a few line-ups' win rates.
+- More room for the enemies (2026-12-25, Ayalon: "more space for the character ... decrease the team and the board"):
+  in Clash the board, and the hero cards that span it, take 86% of the width (`CLASH_BOARD`), and the stage keeps at
+  least 43% of the height (`CLASH_STAGE`, 200px minimum), so a short phone shrinks the board further. A sprite enemy
+  may grow to 1.6x her platform-fits-her-columns size (1.35x for a five-column boss, so her wings stay on screen),
+  past her columns, as far as the stage's height lets her (`--er-grow`). The hero cards' name and power text follow the
+  card's width.
 - Line-up (2026-12-16, Hadar: "use this on the left side / flip side use the second on right"): the Ash Percher on the
   left (ward, Hex), the Velvet Duelist as the boss, the Ember Prowler on the right (ember, Cinder Pounce, 10 and 2
   skulls); the Dusk Skirmisher is out. Both side enemies already turn toward the middle, so neither is mirrored. Then ("make sure they are same size on first

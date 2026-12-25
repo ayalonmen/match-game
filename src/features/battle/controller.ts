@@ -475,6 +475,10 @@ function waveRule(waves: readonly ClashWave[]) {
 }
 
 /** One enemy's pod: her card (name, element, health, charge) over her figure, over the columns `span`. */
+/** Clash's share of the width for the board and the hero cards, and the least share of the height for the enemies */
+const CLASH_BOARD = 0.86;
+const CLASH_STAGE = 0.43;
+
 function podHtml(e: EnemyDef, k: Zone, span: [number, number] | null) {
   const art = e.figure ?? e.portrait;
   const sp = e.sprite;
@@ -961,11 +965,14 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const visW = (1226 / 1133) * COLS,
       above = (59 / 969) * ROWS,
       below = (87 / 969) * ROWS;
-    s = Math.floor(Math.min(app.clientWidth - 8, 480) / visW);
+    // Clash (2026-12-25, Ayalon: "more space for the character ... decrease the team and the board"): the board (and
+    // the hero cards, which span it) take CLASH_BOARD of the width, and the stage keeps CLASH_STAGE of the height
+    s = Math.floor((Math.min(app.clientWidth - 8, 480) * (CL ? CLASH_BOARD : 1)) / visW);
     // Clash: size the cards to the widest board first, so the room left for the board counts them
     if (CL) $('.er-party').style.width = s * COLS + 'px';
-    // the stage keeps at least 30% of the screen (170px minimum) so the enemy stays in view
-    const room = app.clientHeight - heroBox.offsetHeight - Math.max(170, app.clientHeight * 0.33);
+    // the stage keeps at least a third of the screen (170px minimum) so the enemy stays in view
+    const room =
+      app.clientHeight - heroBox.offsetHeight - Math.max(CL ? 200 : 170, app.clientHeight * (CL ? CLASH_STAGE : 0.33));
     if (room < s * (ROWS + above + below)) s = Math.max(34, Math.floor(room / (ROWS + above + below)));
     board.style.width = s * COLS + 'px';
     board.style.height = s * ROWS + 'px';
