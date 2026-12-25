@@ -476,8 +476,8 @@ function waveRule(waves: readonly ClashWave[]) {
 
 /** One enemy's pod: her card (name, element, health, charge) over her figure, over the columns `span`. */
 /** Clash's share of the width for the board and the hero cards, and the least share of the height for the enemies */
-const CLASH_BOARD = 0.86;
-const CLASH_STAGE = 0.43;
+const CLASH_BOARD = 0.76;
+const CLASH_STAGE = 0.5;
 
 function podHtml(e: EnemyDef, k: Zone, span: [number, number] | null) {
   const art = e.figure ?? e.portrait;

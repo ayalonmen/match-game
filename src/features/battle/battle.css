@@ -2032,11 +2032,11 @@ div.er-ce-flash:not(.er-ce-sprite) {
    the platform"), unless the stage is too short for that. 2026-12-25 (Ayalon: "more space for the character"): she
    may grow to --er-grow times that, past her columns, as far as the stage's height lets her. */
 .er-ce.er-ce-sp {
-  --er-grow: 1.6;
+  --er-grow: 2;
 }
 /* a boss over five columns is already near the screen's width: a little less, so her wings stay on it */
 .er-ce.er-ce-sp.er-ce-wide {
-  --er-grow: 1.35;
+  --er-grow: 1.5;
 }
 .er-ce.er-ce-sp .er-ce-fig {
   left: calc(50% - 50% * var(--er-grow) / var(--sp-base, 1));
