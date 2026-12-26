@@ -2301,10 +2301,11 @@ div.er-ce-flash:not(.er-ce-sprite) {
    a wide strip of her face, her rune, her health and her charge. Her power's name shows when she is tapped. */
 .er-clash .er-party {
   grid-template-columns: repeat(var(--n, 4), minmax(0, 116px));
+  gap: 6px;
 }
 .er-clash .er-hc {
   aspect-ratio: auto;
-  height: 58px;
+  height: 70px;
   border-radius: 9px;
   /* the tall gold frame can't be squashed this low: a drawn bronze edge in its place */
   background: #160d0c !important;
@@ -2314,13 +2315,19 @@ div.er-ce-flash:not(.er-ce-sprite) {
     0 4px 10px rgba(0, 0, 0, 0.6);
 }
 .er-clash .er-hc img.er-face {
-  inset: 0;
-  width: 100%;
+  left: -10%;
+  top: 0;
+  width: 120%;
+  max-width: none;
   height: 100%;
-  border-radius: 9px;
-  object-position: 50% 32%;
-  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
-  mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+  clip-path: inset(0 8.34% round 9px);
+  /* her face a fifth larger than the card would crop it, and lit even before her power is ready (Ayalon: "it's hard
+     to see them ... increase them by 20%") */
+  object-fit: cover;
+  object-position: 50% 40%;
+  filter: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 72%, transparent 100%);
 }
 .er-clash .er-hc .er-pw,
 .er-clash .er-hc .er-nm {
