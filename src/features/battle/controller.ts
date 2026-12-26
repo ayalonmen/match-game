@@ -476,8 +476,8 @@ function waveRule(waves: readonly ClashWave[]) {
 
 /** One enemy's pod: her card (name, element, health, charge) over her figure, over the columns `span`. */
 /** Clash's share of the width for the board and the hero cards, and the least share of the height for the enemies */
-const CLASH_BOARD = 0.76;
-const CLASH_STAGE = 0.5;
+const CLASH_BOARD = 0.96;
+const CLASH_STAGE = 0.42;
 
 function podHtml(e: EnemyDef, k: Zone, span: [number, number] | null) {
   const art = e.figure ?? e.portrait;
@@ -899,14 +899,17 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
   }
   // a falling rune: gravity (slow start, fast end), stretched while it falls
-  function fall(el: HTMLElement, toY: number, dist: number, delay: number) {
+  // (to a row, not a pixel: the board can be laid out again at another size while the rune is in the air)
+  function fall(el: HTMLElement, row: number, dist: number, delay: number) {
     const dur = 0.13 + Math.sqrt(Math.max(0.2, dist)) * 0.12;
     gsap.fromTo(
       el,
       { scaleY: 1, scaleX: 1 },
       { scaleY: 1.08, scaleX: 0.95, duration: dur * 0.6, delay, ease: 'power1.in' },
     );
-    return tw(el, { y: toY, duration: dur, delay, ease: 'power2.in' });
+    return tw(el, { y: row * s, duration: dur, delay, ease: 'power2.in' }).then(
+      () => void gsap.set(el, { y: row * s }),
+    );
   }
   // the board deals in: slots light up from the middle, a gold line runs over the top, then the runes rain in column by column
   async function dealBoard() {
@@ -950,7 +953,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           delay = c * 0.06 + (UP ? r : ROWS - 1 - r) * 0.05;
         gsap.set(t.el, { y: start, opacity: 1 });
         jobs.push(
-          fall(t.el, r * s, Math.abs(r * s - start) / s, delay).then(() => {
+          fall(t.el, r, Math.abs(r * s - start) / s, delay).then(() => {
             land(t.el, 2, t.type, r, c);
             if (r === 0) tone(330 + c * 40, 0.05, 'sine', 0.05);
           }),
@@ -958,6 +961,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       }
     await Promise.all(jobs);
   }
+  /** A rune slides to a cell, and stands on it even if the board was laid out at another size meanwhile. */
+  const slide = (el: HTMLElement, r: number, c: number) =>
+    tw(el, { x: c * s, y: r * s, duration: 0.16 }).then(() => void gsap.set(el, { x: c * s, y: r * s }));
   function layout() {
     if (TEST) placeTest();
     // The board frame art: the grid's place in it, and how far the visible frame reaches past the grid (in cells).
@@ -966,7 +972,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       above = (59 / 969) * ROWS,
       below = (87 / 969) * ROWS;
     // Clash (2026-12-25, Ayalon: "more space for the character ... decrease the team and the board"): the board (and
-    // the hero cards, which span it) take CLASH_BOARD of the width, and the stage keeps CLASH_STAGE of the height
+    // the hero cards, which span it) take CLASH_BOARD of the width, and the stage keeps CLASH_STAGE of the height.
+    // 2026-12-26: "the board is too small now": the room comes from the low hero cards instead
     s = Math.floor((Math.min(app.clientWidth - 8, 480) * (CL ? CLASH_BOARD : 1)) / visW);
     // Clash: size the cards to the widest board first, so the room left for the board counts them
     if (CL) $('.er-party').style.width = s * COLS + 'px';
@@ -1100,7 +1107,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const landed = new Set<number>();
     await Promise.all(
       jobs.map((j) =>
-        fall(j.t.el, j.r * s, j.dist, j.order * 0.035 + j.c * 0.012).then(() => {
+        fall(j.t.el, j.r, j.dist, j.order * 0.035 + j.c * 0.012).then(() => {
           land(j.t.el, j.dist, j.t.type, j.r, j.c);
           if (!landed.has(j.c)) {
             landed.add(j.c);
@@ -2717,17 +2724,11 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     }
     tone(330, 0.05, 'sine', 0.05);
     swapData(a, b);
-    await Promise.all([
-      tw(A.el, { x: c2 * s, y: r2 * s, duration: 0.16 }),
-      tw(B.el, { x: c1 * s, y: r1 * s, duration: 0.16 }),
-    ]);
+    await Promise.all([slide(A.el, r2, c2), slide(B.el, r1, c1)]);
     if (!findGroups().length) {
       swapData(a, b);
       tone(140, 0.12, 'square', 0.05);
-      await Promise.all([
-        tw(A.el, { x: c1 * s, y: r1 * s, duration: 0.16 }),
-        tw(B.el, { x: c2 * s, y: r2 * s, duration: 0.16 }),
-      ]);
+      await Promise.all([slide(A.el, r1, c1), slide(B.el, r2, c2)]);
       S.busy = false;
       return;
     }
@@ -4169,8 +4170,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     audio();
     if (S.busy || S.over) return;
     const b = board.getBoundingClientRect(),
-      c = Math.floor((e.clientX - b.left) / s),
-      r = Math.floor((e.clientY - b.top) / s);
+      // from the board's box as it shows, so a host that scales the fight (a phone frame) still hits the right rune
+      c = Math.floor(((e.clientX - b.left) / b.width) * COLS),
+      r = Math.floor(((e.clientY - b.top) / b.height) * ROWS);
     if (r < 0 || r >= ROWS || c < 0 || c >= COLS || !grid[r][c]) return;
     down = { r, c, x: e.clientX, y: e.clientY, moved: false, die: isDie(tile(r, c).type), aim: null };
     board.setPointerCapture(e.pointerId);

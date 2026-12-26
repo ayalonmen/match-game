@@ -598,6 +598,7 @@
 /* combo */
 .er-combo-wrap {
   height: 0;
+  pointer-events: none; /* it stays over the top rows between combos, unseen: it must never take a swipe */
   display: grid;
   place-items: center;
   position: relative;
@@ -2032,11 +2033,11 @@ div.er-ce-flash:not(.er-ce-sprite) {
    the platform"), unless the stage is too short for that. 2026-12-25 (Ayalon: "more space for the character"): she
    may grow to --er-grow times that, past her columns, as far as the stage's height lets her. */
 .er-ce.er-ce-sp {
-  --er-grow: 2;
+  --er-grow: 1.6;
 }
 /* a boss over five columns is already near the screen's width: a little less, so her wings stay on it */
 .er-ce.er-ce-sp.er-ce-wide {
-  --er-grow: 1.5;
+  --er-grow: 1.2;
 }
 .er-ce.er-ce-sp .er-ce-fig {
   left: calc(50% - 50% * var(--er-grow) / var(--sp-base, 1));
@@ -2296,15 +2297,65 @@ div.er-ce-flash:not(.er-ce-sprite) {
   margin: 0 auto;
   max-width: 100%;
 }
-/* the names and powers follow the card's width (2026-12-25: the cards got smaller to give the enemies room) */
+/* low hero cards (2026-12-26, Ayalon: "minimize the characters in the bottom, maybe remove the ability they have"):
+   a wide strip of her face, her rune, her health and her charge. Her power's name shows when she is tapped. */
+.er-clash .er-party {
+  grid-template-columns: repeat(var(--n, 4), minmax(0, 116px));
+}
 .er-clash .er-hc {
-  container-type: inline-size;
+  aspect-ratio: auto;
+  height: 58px;
+  border-radius: 9px;
+  /* the tall gold frame can't be squashed this low: a drawn bronze edge in its place */
+  background: #160d0c !important;
+  box-shadow:
+    0 0 0 1.5px var(--bronze),
+    0 0 0 2.5px #000,
+    0 4px 10px rgba(0, 0, 0, 0.6);
 }
+.er-clash .er-hc img.er-face {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  object-position: 50% 32%;
+  -webkit-mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 62%, transparent 100%);
+}
+.er-clash .er-hc .er-pw,
 .er-clash .er-hc .er-nm {
-  font-size: min(14px, 17cqw);
+  display: none;
 }
-.er-clash .er-hc .er-pw {
-  font-size: min(9px, 11cqw);
+.er-clash .er-hc .er-pct {
+  top: 3px;
+}
+.er-clash .er-hc .er-hc-rune {
+  left: auto;
+  right: 2px;
+  top: 2px;
+  width: 21px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.er-clash .er-hc .er-hhp {
+  left: 5px;
+  right: 5px;
+  top: auto;
+  bottom: 9px;
+  height: 10px;
+}
+.er-clash .er-hc .er-hhp b {
+  font-size: 9px;
+  line-height: 10px;
+}
+.er-clash .er-hc .er-cbar {
+  left: 5px;
+  right: 5px;
+  width: auto;
+  top: auto;
+  bottom: 4px;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.8);
 }
 /* ready: flames of her own colour lick up around the card, in place of the pulse (Hadar: "make a burning effect
    around them instead of growing in size. each flames by the hero own color") */

@@ -129,6 +129,12 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   past her columns, as far as the stage's height lets her (`--er-grow`). The hero cards' name and power text follow the
   card's width. Same day, "lets make a bigger change": the numbers above (were 86%, 43%, 1.6x, 1.35x). Two
   enemies side by side are held by the screen's width, so they overlap; one boss fills the stage.
+- Bigger board, low hero cards (2026-12-26, Ayalon: "the board is too small now ... minimize the characters in the
+  bottom, maybe remove the ability they have"): the hero cards are 58px strips (face, rune, charge percent, health,
+  charge bar; no name or power name, a tap still tells the power), and the board takes their room: `CLASH_BOARD` 96%,
+  `CLASH_STAGE` 42%, `--er-grow` 1.6 (boss 1.2), so the enemies stay about as big as with the small board. These
+  replace the numbers above. The combo row never takes touches (it lay unseen over the top rows after a combo), and
+  runes settle on the live cell size, so a resize while they fall can't leave them off the grid.
 - Line-up (2026-12-16, Hadar: "use this on the left side / flip side use the second on right"): the Ash Percher on the
   left (ward, Hex), the Velvet Duelist as the boss, the Ember Prowler on the right (ember, Cinder Pounce, 10 and 2
   skulls); the Dusk Skirmisher is out. Both side enemies already turn toward the middle, so neither is mirrored. Then ("make sure they are same size on first
