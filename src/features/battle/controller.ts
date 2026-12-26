@@ -181,6 +181,10 @@ export interface BattleHandle {
   };
 }
 
+/** The close-up as an enemy changes: how much of her picture's height fills the gap, and how far down it the camera aims. */
+const CU_SHOWN = 0.63;
+const CU_AIM = 0.32;
+
 export type Zone = 'left' | 'vexa' | 'right';
 /** A cut-in clip shown mid-fight in a slanted comic panel; the fight waits until it ends or is skipped. */
 export type ComicMoment = 'boss' | 'half' | 'final';
@@ -1339,13 +1343,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     // the sheets of her change after this one start loading now
     syncSheets();
     if (shot) {
-      if (played) {
-        await wait(250);
-        await shot.flash();
-      }
+      await wait(played ? 350 : 120);
       if (dead) return;
-      shot.back();
-      await wait(320);
+      await shot.back();
       if (dead) return;
     }
     const def = f.def!;
@@ -1372,9 +1372,11 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       });
   }
   /**
-   * The stop when she changes (2026-12-26, Ayalon's pick from the mock: the full-body shot, no push to her face):
-   * black bars slide in, everything but her goes, and she stands in the middle, head to feet, on a red glow.
-   * `flash` whites the screen out, `back` snaps the fight back under it with a ring.
+   * The stop when she changes (2026-12-26, Ayalon's picks from the mocks): black bars slide in, everything but her
+   * goes, and the camera pushes in until about 70% of her fills the gap between the bars, head to thighs, on a red
+   * glow ("not the head, maybe just 70% of it"). `flash` whites the screen out for a change with no sheet to show
+   * it; `back` pulls the camera out the way it came until the board is in view again, no cut ("can it go fluid like
+   * it came"), and ends with a ring.
    */
   async function closeUp(k: Zone) {
     const pod = pods[k],
@@ -1390,14 +1392,16 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     app.appendChild(over);
     app.classList.add('er-cu-on');
     const [top, bot, white] = [...over.children] as HTMLElement[];
-    // her figure's middle goes to the middle of the gap between the bars; a small one also grows to fill it
+    // the rest of the stage (its painting, the other marks), hidden while the bars are in
+    const scene = [...stage.children].filter((e) => !e.classList.contains('er-cx')) as HTMLElement[];
     const a = app.getBoundingClientRect(),
       st = stage.getBoundingClientRect(),
       b = (pod.querySelector('.er-ce-sprite') ?? fig).getBoundingClientRect(),
       gap = a.height - top.offsetHeight - bot.offsetHeight;
-    const scale = Math.max(1, Math.min((a.width * 1.24) / b.width, (gap * 0.94) / b.height));
+    // (her picture has room round her: CU_SHOWN of its height is about 70% of her, CU_AIM down it her chest)
+    const scale = Math.min(3, Math.max(1, gap / (b.height * CU_SHOWN)));
     const cx = b.left + b.width / 2 - st.left,
-      cy = b.top + b.height / 2 - st.top;
+      cy = b.top + b.height * CU_AIM - st.top;
     gsap.fromTo(top, { yPercent: -101 }, { yPercent: 0, duration: 0.3, ease: 'power3.out' });
     gsap.fromTo(bot, { yPercent: 101 }, { yPercent: 0, duration: 0.3, ease: 'power3.out' });
     gsap.fromTo(back, { opacity: 0 }, { opacity: 1, duration: 0.5 });
@@ -1413,19 +1417,22 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     });
     return {
       flash: () => tw(white, { opacity: 1, duration: 0.08 }),
-      back() {
-        gsap.set(stage, { clearProps: 'transform,transformOrigin' });
-        gsap.set([card, boardWrap, heroBox, ...others], { clearProps: 'opacity' });
-        back.remove();
+      async back() {
+        const rest = [card, boardWrap, heroBox, ...others];
+        // the scene comes back in under the red as the camera leaves
         app.classList.remove('er-cu-on');
-        gsap.to(top, { yPercent: -101, duration: 0.25 });
-        gsap.to(bot, { yPercent: 101, duration: 0.25 });
-        gsap.to(white, { opacity: 0, duration: 0.35, onComplete: () => over.remove() });
-        gsap.fromTo(
-          fig,
-          { scale: 1.14, transformOrigin: '50% 100%' },
-          { scale: 1, duration: 0.4, ease: 'power2.out', clearProps: 'transform,transformOrigin' },
-        );
+        // (each to its own opacity: a hint that is hidden stays hidden)
+        gsap.from(scene, { opacity: 0, duration: 0.5, clearProps: 'opacity' });
+        gsap.to(white, { opacity: 0, duration: 0.3 });
+        gsap.to(back, { opacity: 0, duration: 0.6, ease: 'power1.in', onComplete: () => back.remove() });
+        gsap.to(top, { yPercent: -101, duration: 0.55, ease: 'power2.inOut', delay: 0.05 });
+        gsap.to(bot, { yPercent: 101, duration: 0.55, ease: 'power2.inOut', delay: 0.05 });
+        gsap.to(rest, { opacity: 1, duration: 0.35, delay: 0.35, clearProps: 'opacity' });
+        tone(190, 0.7, 'sawtooth', 0.04, 70);
+        await tw(stage, { x: 0, y: 0, scale: 1, duration: 0.7, ease: 'power3.inOut' });
+        gsap.set(stage, { clearProps: 'transform,transformOrigin' });
+        over.remove();
+        if (dead) return;
         const [x, y] = foeXY(k),
           ring = document.createElement('div');
         ring.className = 'er-cu-ring';
