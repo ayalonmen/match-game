@@ -105,11 +105,14 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   `change` sheet once and comes back as `phaseDef(base, phase, prev)` (what a phase leaves out stays as in the phase before): her new name on the card, her rune (faction), her
   attacks and special x`power` of her first phase's (not stacking), and her new `sprite` (idle and moves; her armor
   pieces and stand stay). A banner names her. The sim (`engine/sim.ts`) changes her the same way.
-  - The stop (2026-12-26, Ayalon's pick from a mock of five, the full-body shot only: "just the second one"): `closeUp`
-    slides black bars in, fades the board, the heroes and the other enemies, and brings her to the middle, head to feet,
-    on a red glow (a small enemy also grows to fill the gap). Her change plays there; then a white flash, the fight
-    snaps back with a ring and embers, and her new name slams in over the board (`.er-slam`). With no `change` sheet she
-    turns under the flash. A phase with a `cut` clip and no sheet gets no second stop; reduced motion gets none.
+  - The stop (2026-12-26, Ayalon's picks from three mocks; first the full-body shot, then the same day "not the head,
+    maybe just 70% of it" and "can it go fluid like it came ... instead of cutting"): `closeUp` slides black bars in,
+    fades the board, the heroes and the other enemies, and pushes in on her until about 70% of her fills the gap
+    between the bars, head to thighs, on a red glow (`CU_SHOWN`, `CU_AIM`; her wing tips and feet fall outside). Her
+    change plays there; then the camera pulls back the way it came, the bars slide away and the board fades back in
+    under it, no flash and no cut, and it ends with a ring and embers and her new name slamming in over the board
+    (`.er-slam`). With no `change` sheet she turns under a short white flash before the pull-back. A phase with a
+    `cut` clip and no sheet gets no second stop; reduced motion gets none.
 - Two waves (2026-12-16, Hadar: "break the fight to two sections, one showing the left and right demons each on 3
   colums size - make sure the size is by the size of the platform. After you kill both monsters you play against the
   boss demon who is on 5 width in the middle. split the HP of the enemis - dont double it"). Wave 1: the left enemy
