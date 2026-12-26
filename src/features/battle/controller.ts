@@ -3,6 +3,7 @@
 // Game decisions (the board, new runes, curses, dice) come from the seeded RNG before anything animates; Math.random
 // only places particles.
 import gsap from 'gsap';
+import { createSheets, type SheetSpec } from './sprites';
 import {
   COLS,
   ROWS,
@@ -170,6 +171,8 @@ export interface BattleHandle {
   debug: {
     readonly state: State;
     readonly types: TypeGrid;
+    /** The sprite sheets held cut and ready right now. */
+    readonly sheets: string[];
     playSwap(a: number, b: number): Promise<void>;
     rollDie(r: number, c: number, target?: Zone): Promise<void>;
     power(id: HeroId): Promise<void>;
@@ -482,7 +485,7 @@ const CLASH_STAGE = 0.42;
 function podHtml(e: EnemyDef, k: Zone, span: [number, number] | null) {
   const art = e.figure ?? e.portrait;
   const sp = e.sprite;
-  // an animated sheet: one frame shows through a box of the frame's shape, stepped by CSS (battle.css)
+  // an animated sheet: a canvas of the frame's shape, drawn frame by frame from the cut sheet (sprites.ts)
   // a still picture (one frame) doesn't step; its shape is measured once it loads when the host didn't give it
   const cols = sp?.cols ?? 1,
     rows = sp?.rows ?? 1,
@@ -498,7 +501,7 @@ function podHtml(e: EnemyDef, k: Zone, span: [number, number] | null) {
     .join('');
   const sheet = (cls: string) =>
     sp
-      ? `<div class="er-ce-sprite ${cls}${still}" style="--sp-img:url('${esc(sp.src)}');--sp-c:${cols};--sp-r:${rows};--sp-ar:${sp.aspect ?? 1};--sp-t:${((cols * rows) / (sp.fps ?? 12)).toFixed(3)}s"${cls === 'er-ce-img' ? ` role="img" aria-label="${esc(e.name)}"` : ''}>${cls === 'er-ce-img' ? armor : ''}</div>`
+      ? `<div class="er-ce-sprite ${cls}${still}" style="--sp-ar:${sp.aspect ?? 1}"${cls === 'er-ce-img' ? ` role="img" aria-label="${esc(e.name)}"` : ''}><canvas></canvas>${cls === 'er-ce-img' ? armor : ''}</div>`
       : '';
   const body = sp
     ? `${sheet('er-ce-img')}${sheet('er-ce-flash')}`
@@ -588,7 +591,7 @@ function markup(o: ControllerOptions) {
     ${stageHtml}
   </div>
   <div class="er-combo-wrap"><div class="er-combo"></div></div>
-  <div class="er-board-wrap"><img class="er-board-frame" src="${boardFrameImg}" alt=""><div class="er-board"><div class="er-slots"></div></div></div>
+  <div class="er-board-wrap"><img class="er-board-frame" src="${boardFrameImg}" alt=""><div class="er-board"><div class="er-slots"></div></div><div class="er-touch"></div></div>
   <div class="er-hero">
     <div class="er-party-top"><span class="er-hero-name">Party</span><div class="er-bar er-hero-bar"><img class="er-barfr" src="${barFrameImg}" alt=""><div class="er-barch"><b></b><i></i></div><span class="er-num"></span></div><span class="er-armor"></span></div>
     <div class="er-party"></div>
@@ -633,6 +636,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const prevScale = gsap.globalTimeline.timeScale();
   if (reduce) gsap.globalTimeline.timeScale(3);
+  const sheets = createSheets(reduce);
 
   root.classList.add('er-root');
   root.innerHTML = markup(o);
@@ -650,6 +654,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     boardFrame = $('.er-board-frame'),
     redFlash = $('.er-red-flash'),
     board = $('.er-board'),
+    // takes the board's touches: the board and a margin round it (layout), so a finger that lands a little above
+    // the top row still moves a rune
+    pad = $('.er-touch'),
     slots = $('.er-slots'),
     fx = $('.er-fx'),
     heroBox = $('.er-hero'),
@@ -723,13 +730,13 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       });
       calls.add(t);
     });
-  /** Waits (up to 400 ms) until a picture is decoded, so swapping it in shows no empty frame. */
-  const decoded = (src: string) => {
+  /** Waits (up to `max` ms) until a picture is decoded, so showing it leaves no empty frame. */
+  const decoded = (src: string, max = 400) => {
     const im = new Image();
     im.src = src;
     return Promise.race([
       im.decode?.().catch(() => undefined) ?? Promise.resolve(),
-      new Promise<void>((r) => window.setTimeout(r, 400)),
+      new Promise<void>((r) => window.setTimeout(r, max)),
     ]);
   };
   /** Waits until what was just changed on the page has been painted (two animation frames). */
@@ -990,6 +997,14 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     boardFrame.style.width = fw + 'px';
     boardFrame.style.left = board.offsetLeft - FR.left * fw + 'px';
     boardFrame.style.top = board.offsetTop - FR.top * (fw * (1199 / 1312)) + 'px';
+    // the touch pad: the board and 0.42 of a cell round it (2026-12-26, Ayalon: "the health bar of the enemy is
+    // blocking the finger" at the top row: her card ends 2px above it), less below, where the hero cards start
+    const m = Math.round(s * 0.42),
+      mb = Math.max(0, Math.min(m, Math.round(s * below - 12) - 2));
+    pad.style.left = board.offsetLeft - m + 'px';
+    pad.style.top = board.offsetTop - m + 'px';
+    pad.style.width = s * COLS + 2 * m + 'px';
+    pad.style.height = s * ROWS + m + mb + 'px';
     slots.style.gridTemplateColumns = `repeat(${COLS},1fr)`;
     if (!slots.children.length) for (let i = 0; i < COLS * ROWS; i++) slots.appendChild(document.createElement('div'));
     // Clash: the hero cards span the board's width (2026-12-16, Hadar: "make the heroes icons a bit bigger to fit the board")
@@ -1216,7 +1231,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   /** A sheet played once in place of her idle (a move or a phase change); `hold` keeps its last frame. */
   function playSheet(k: Zone, mv: SpriteMove, hold = false): number {
     const idle = pods[k].querySelector<HTMLElement>('.er-ce-sprite.er-ce-img');
-    if (!idle || reduce) return 0;
+    // a sheet that isn't cut yet (a slow connection) is left out: her plain recoil, lunge or fade plays
+    if (!idle || reduce || !sheets.ready(mv)) return 0;
     idle.parentElement?.querySelector('.er-ce-move')?.remove();
     const cols = Math.max(1, mv.cols ?? 1),
       rows = Math.max(1, mv.rows ?? 1),
@@ -1224,24 +1240,58 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       ms = ((cols * rows) / fps) * 1000;
     const el = document.createElement('div');
     el.className = 'er-ce-sprite er-ce-move';
-    el.style.cssText = `--sp-img:url('${esc(mv.src)}');--sp-c:${cols};--sp-r:${rows};--sp-ar:${mv.aspect ?? (idle.style.getPropertyValue('--sp-ar') || 1)};--sp-t:${(ms / 1000).toFixed(3)}s`;
+    el.style.setProperty('--sp-ar', String(mv.aspect ?? (idle.style.getPropertyValue('--sp-ar') || 1)));
+    const cv = el.appendChild(document.createElement('canvas'));
     idle.after(el);
+    // its first frame is on the canvas before the idle goes
+    sheets.play(cv, mv, { once: true });
     idle.style.visibility = 'hidden';
-    later(
-      () => {
-        if (hold) {
-          // her last frame holds while she fades
-          el.style.animation = 'none';
-          el.style.backgroundPosition = `${cols > 1 ? 100 : 0}% ${rows > 1 ? 100 : 0}%`;
-          return;
-        }
-        if (!el.isConnected) return;
-        el.remove();
-        idle.style.visibility = '';
-      },
-      ms - 1000 / fps / 2,
-    );
+    // `hold`: its last frame stays up (while she fades, or until her new figure is on)
+    if (!hold)
+      later(
+        () => {
+          if (!el.isConnected) return;
+          el.remove();
+          idle.style.visibility = '';
+        },
+        ms - 1000 / fps / 2,
+      );
     return ms;
+  }
+  /** Her idle sheet from its first frame, on her pod's canvases (her red hit flash follows it). */
+  function idleOn(pod: HTMLElement, sp: EnemySprite | undefined) {
+    const cv = pod.querySelector<HTMLCanvasElement>('.er-ce-img > canvas');
+    if (sp && cv) sheets.play(cv, sp, { mirror: pod.querySelector<HTMLCanvasElement>('.er-ce-flash > canvas') });
+  }
+  /** A sheet cut and ready, or 1.5 s gone by (a slow connection: the fight goes on without it). */
+  const sheetReady = (sp: SheetSpec) => Promise.race([sheets.load(sp), wait(1500)]);
+  /**
+   * The sheets to have cut and ready (2026-12-26, Ayalon: "pre-loaded, so there will not be any jumps"): what every
+   * standing enemy shows now, what her next change needs (its sheet and her new figure), and the next wave's
+   * figures. The rest is let go, so a boss with three looks never holds all of them at once.
+   */
+  function syncSheets() {
+    if (!CL || dead) return;
+    const list: SheetSpec[] = [];
+    const look = (sp: EnemySprite | undefined) => {
+      if (!sp) return;
+      list.push(sp);
+      for (const mv of Object.values(sp.moves ?? {})) if (mv) list.push(mv);
+    };
+    for (const k of ZONES) {
+      const f = S.foes[k];
+      if (!f?.alive || !f.def || !f.base) continue;
+      look(f.def.sprite);
+      // the test bench jumps between her phases: all of them
+      let def = f.def;
+      for (const p of (f.phases ?? []).slice(TEST ? 0 : (f.phase ?? 0), TEST ? undefined : (f.phase ?? 0) + 1)) {
+        if (p.change) list.push(p.change);
+        def = phaseDef(f.base, p, def);
+        look(def.sprite);
+      }
+    }
+    for (const e of WAVES[S.wave]?.enemies ?? []) look(e.sprite);
+    sheets.keep(list);
   }
 
   /**
@@ -1260,20 +1310,23 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     // a clip with no change sheet was the stop already: no second one
     const shot = !reduce && (p.change || !cut) ? await closeUp(k) : null;
     if (dead) return;
+    let played = 0;
     if (!reduce) {
       tone(220, 0.5, 'sawtooth', 0.07, 0.5);
       phaseEmbers(k);
       // the change holds its last frame until her new figure is up (2026-12-19, Ayalon saw a gap: the old idle came
       // back for a moment between the change and the new idle, as the CSS sheet and the GSAP wait run on two clocks)
-      const ms = p.change ? playSheet(k, p.change, true) : 0;
-      if (ms) await wait(ms);
+      if (p.change) await sheetReady(p.change);
+      if (dead) return;
+      played = p.change ? playSheet(k, p.change, true) : 0;
+      if (played) await wait(played);
       else if (shot) await wait(450);
     }
     const next = phaseDef(f.base, p, f.def!).sprite;
-    if (next?.src) await decoded(next.src);
+    if (next?.src) await sheetReady(next);
     if (dead) return;
     // no change sheet: she turns under the white
-    if (shot && !p.change) await shot.flash();
+    if (shot && !played) await shot.flash();
     if (dead) return;
     const held = pod.querySelector<HTMLElement>('.er-ce-move');
     becomePhase(k, n, held);
@@ -1283,8 +1336,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       held.remove();
     }
     render();
+    // the sheets of her change after this one start loading now
+    syncSheets();
     if (shot) {
-      if (p.change) {
+      if (played) {
         await wait(250);
         await shot.flash();
       }
@@ -1414,12 +1469,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const idle = pod.querySelector<HTMLElement>('.er-ce-sprite.er-ce-img');
     if (idle) {
       idle.style.visibility = '';
-      if (held) {
-        // her new loop from its first frame, so it carries on from where the change ended
-        idle.style.animation = 'none';
-        void idle.offsetWidth;
-        idle.style.animation = '';
-      }
+      // her new loop from its first frame, so it carries on from where the change ended
+      if (held) idleOn(pod, def.sprite);
     }
   }
   /** Clash: her figure becomes `sp` (a phase's): the idle sheet and its flash, keeping her armor pieces on top. */
@@ -1427,22 +1478,19 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const cols = sp.cols ?? 1,
       rows = sp.rows ?? 1;
     const vars = (el: HTMLElement) => {
-      el.style.setProperty('--sp-img', `url('${sp.src.replace(/'/g, '%27')}')`);
-      el.style.setProperty('--sp-c', String(cols));
-      el.style.setProperty('--sp-r', String(rows));
       if (sp.aspect) el.style.setProperty('--sp-ar', String(sp.aspect));
-      el.style.setProperty('--sp-t', `${((cols * rows) / (sp.fps ?? 12)).toFixed(3)}s`);
       el.classList.toggle('er-ce-still', cols * rows === 1);
     };
     const body = pods[k].querySelector<HTMLElement>('.er-ce-body');
     let els = [...pods[k].querySelectorAll<HTMLElement>('.er-ce-sprite.er-ce-img, .er-ce-sprite.er-ce-flash')];
     if (!els.length && body) {
       // she was a still cutout or a painting: she becomes a sheet
-      body.innerHTML = `<div class="er-ce-sprite er-ce-img" role="img" aria-label="${esc(name)}"></div><div class="er-ce-sprite er-ce-flash"></div>`;
+      body.innerHTML = `<div class="er-ce-sprite er-ce-img" role="img" aria-label="${esc(name)}"><canvas></canvas></div><div class="er-ce-sprite er-ce-flash"><canvas></canvas></div>`;
       pods[k].classList.add('er-ce-sp');
       els = [...body.querySelectorAll<HTMLElement>('.er-ce-sprite')];
     }
     els.forEach(vars);
+    idleOn(pods[k], sp);
     if (sp.aspect) return;
     const img = new Image();
     img.onload = () => {
@@ -3389,7 +3437,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   let pW = 0,
     pH = 0;
   function sizeP() {
-    const d = Math.min(2, devicePixelRatio || 1);
+    // soft glows and trails: 1.5x is plenty, and a full-screen canvas at 2x is half as many pixels again to fill
+    const d = Math.min(1.5, devicePixelRatio || 1);
     pW = app.clientWidth;
     pH = app.clientHeight;
     pc.width = pW * d;
@@ -4261,18 +4310,20 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   let down: { r: number; c: number; x: number; y: number; moved: boolean; die: boolean; aim: Zone | null } | null =
     null;
-  board.addEventListener('pointerdown', (e) => {
+  pad.addEventListener('pointerdown', (e) => {
     audio();
     if (S.busy || S.over) return;
     const b = board.getBoundingClientRect(),
-      // from the board's box as it shows, so a host that scales the fight (a phone frame) still hits the right rune
-      c = Math.floor(((e.clientX - b.left) / b.width) * COLS),
-      r = Math.floor(((e.clientY - b.top) / b.height) * ROWS);
-    if (r < 0 || r >= ROWS || c < 0 || c >= COLS || !grid[r][c]) return;
+      edge = (v: number, n: number) => Math.max(0, Math.min(n - 1, Math.floor(v * n))),
+      // from the board's box as it shows, so a host that scales the fight (a phone frame) still hits the right rune;
+      // a touch in the pad's margin counts for the nearest rune
+      c = edge((e.clientX - b.left) / b.width, COLS),
+      r = edge((e.clientY - b.top) / b.height, ROWS);
+    if (!grid[r][c]) return;
     down = { r, c, x: e.clientX, y: e.clientY, moved: false, die: isDie(tile(r, c).type), aim: null };
-    board.setPointerCapture(e.pointerId);
+    pad.setPointerCapture(e.pointerId);
   });
-  board.addEventListener('pointermove', (e) => {
+  pad.addEventListener('pointermove', (e) => {
     if (down && down.die) {
       aimAt(e);
       return;
@@ -4288,7 +4339,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (r2 < 0 || r2 >= ROWS || c2 < 0 || c2 >= COLS) return;
     void playSwap(key(down.r, down.c), key(r2, c2));
   });
-  board.addEventListener('pointerup', () => {
+  pad.addEventListener('pointerup', () => {
     if (!down) return;
     const d = down;
     down = null;
@@ -4625,6 +4676,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       el.addEventListener('click', () => lockOn(k));
       S.foes[k] = freshEnemy(e);
       S.foes[k].alive = i >= 0;
+      if (i >= 0) idleOn(el, e.sprite);
       // a picture given without its shape (a still miniature, say): measure it and size her box to it
       const sp = e.sprite;
       if (i >= 0 && sp && !sp.aspect) {
@@ -4645,6 +4697,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     app.classList.toggle('er-wave2', w > 1);
     const skip = root.querySelector<HTMLElement>('.er-skip-btn');
     if (skip) skip.hidden = w >= skipTo;
+    syncSheets();
+    // once the wave before has faded out, its sheets are let go
+    if (enter) later(syncSheets, 3000);
   }
   /** Clash: the wave is down: the next one steps in. `quiet`: no entrance (a skip passing over it). */
   function nextWave(quiet = false) {
@@ -4743,6 +4798,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (look && body) {
       body.innerHTML = look.html;
       pods[k].className = look.cls;
+      idleOn(pods[k], f.base?.sprite);
     }
     if (f.base) {
       f.def = f.base;
@@ -4848,12 +4904,25 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     });
   });
 
+  /**
+   * The first wave's figures and the background, cut and decoded (or 5 s gone by, on a slow connection): the board
+   * deals once they are, so the fight never opens on an empty stage that fills in a moment later.
+   */
+  const firstLook = Promise.race([
+    Promise.all([
+      ...(WAVES[0]?.enemies ?? []).map((e) => (e.sprite ? sheets.load(e.sprite) : true)),
+      o.background ? decoded(o.background, 5000) : true,
+    ]),
+    new Promise<void>((r) => window.setTimeout(r, 5000)),
+  ]);
   async function begin() {
     audio();
     overlay.hidden = true;
     S.busy = true;
     const hold = (o.startAt ?? 0) - performance.now();
     if (hold > 0) await new Promise<void>((r) => later(r, hold));
+    await firstLook;
+    if (dead) return;
     await dealBoard();
     S.busy = false;
     if (WARDS) {
@@ -5007,28 +5076,15 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => (layout(), sizeP())) : null;
   ro?.observe(root);
   sizeP();
-  // Her move sheets and armor strips are decoded now, not on the first hit (2026-12-17, laggy hits: a sheet is a
-  // 2000px picture, and decoding one as the blow lands held the frame).
+  // Her armor strips are decoded now, not as the first one breaks (her sheets: syncSheets)
   const warm: HTMLImageElement[] = [];
-  for (const e of WAVES.flatMap((w) => w.enemies)) {
-    const srcs = [
-      ...Object.values(e.sprite?.moves ?? {}).map((m) => m?.src),
-      ...(e.sprite?.armor ?? []).map((a) => a.src),
-      // her phases' change sheets and new figures
-      ...(e.phases ?? []).flatMap((p) => [
-        p.change?.src,
-        p.sprite?.src,
-        ...Object.values(p.sprite?.moves ?? {}).map((m) => m?.src),
-      ]),
-    ];
-    for (const src of srcs) {
-      if (!src) continue;
+  for (const e of WAVES.flatMap((w) => w.enemies))
+    for (const a of e.sprite?.armor ?? []) {
       const im = new Image();
-      im.src = src;
+      im.src = a.src;
       im.decode?.().catch(() => undefined);
       warm.push(im);
     }
-  }
   for (const t of Object.keys(IMG) as (Rune | 'skull')[]) runeImg(t);
   /* ---------- the enemy card: her art at once, her lines once the host's entrance has broken the story open ---------- */
   function foeCard(done: () => void) {
@@ -5145,6 +5201,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       calls.clear();
       gsap.globalTimeline.timeScale(prevScale);
       dice?.dispose();
+      sheets.dispose();
       void ac?.close();
       root.innerHTML = '';
       root.classList.remove('er-root');
@@ -5155,6 +5212,9 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       },
       get types() {
         return types();
+      },
+      get sheets() {
+        return sheets.held();
       },
       playSwap,
       rollDie,
