@@ -321,3 +321,12 @@ over 75% is critFail, any other loss fail.
   sits over the enemy cards (0.42 of a cell above and at the sides), with the row and column clamped, so a thumb that
   lands on the health bar still grabs the top row; taps higher up still aim at the enemy. The particle canvas draws
   at 1.5x at most.
+- A smooth deal (2026-12-26, Ayalon: "a little freeze when the board itself is being built ... I want it to be built
+  in front of the player, but I don't want it to freeze ... if we need to sequence stuff"). Measured on a slowed
+  phone, the deal's hitches were all work bunched into single frames, so it is spread out: `buildBoard` puts every
+  rune on the page and places them in one `gsap.set` (placing each as it was made had the browser redo the page's
+  styles 42 times), nearly unseen rather than unseen, so each rune is drawn once while the fight comes in; the slots
+  pop in by a CSS animation (`.er-slots-in`, a delay per slot) instead of 42 GSAP tweens; each column's falls start
+  on the column's own turn, not all in one task; the runes' pictures and the board frame are decoded before the deal
+  with the first wave's sheets; and the sheets for later (next wave, phases) wait until the board is dealt
+  (`sheets.after`), cut two frames at a time. The particle canvas is no longer made again at the size it has.
