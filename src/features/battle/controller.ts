@@ -1246,8 +1246,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
 
   /**
    * Clash: one of her phase changes (2026-12-17, Ayalon). The fight is paused for banners: her clip plays first if
-   * she has one, then she flares, plays her change sheet once, and comes back as her new self: name, rune, figure and
-   * attacks; a banner names her.
+   * she has one, then black bars close around her (`closeUp`), she plays her change sheet once and comes back as her
+   * new self: name, rune, figure and attacks; the screen snaps back and her new name slams in.
    */
   async function changePhase(k: Zone, n: number) {
     const f = S.foes[k];
@@ -1256,35 +1256,25 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     const cut = f.base ? phaseCuts.get(f.base)?.get(n) : undefined;
     if (cut) await playComic(cut.els, cut.cfg);
     if (dead || !f.alive) return;
-    const pod = pods[k],
-      body = pod.querySelector<HTMLElement>('.er-ce-body'),
-      ring = pod.querySelector('.er-ce-ring'),
-      [x, y] = foeXY(k);
-    if (!reduce && body) {
-      // straight into her change (2026-12-20, Ayalon: no flare, no swelling or shrinking, just the change video);
-      // the ring and a few embers mark the moment
+    const pod = pods[k];
+    // a clip with no change sheet was the stop already: no second one
+    const shot = !reduce && (p.change || !cut) ? await closeUp(k) : null;
+    if (dead) return;
+    if (!reduce) {
       tone(220, 0.5, 'sawtooth', 0.07, 0.5);
-      if (ring)
-        gsap.fromTo(ring, { opacity: 1, scale: 0.6 }, { opacity: 0, scale: 1.5, duration: 0.9, ease: 'power2.out' });
-      for (let i = 0; i < 30; i++)
-        emit({
-          x: x + Math.random() * 60 - 30,
-          y: y + Math.random() * 70 - 20,
-          vx: (Math.random() - 0.5) * 3,
-          vy: -1 - Math.random() * 2.5,
-          drag: 0.97,
-          decay: 0.022,
-          size: 2 + Math.random() * 4,
-          col: FIRE[i % 4],
-        });
+      phaseEmbers(k);
       // the change holds its last frame until her new figure is up (2026-12-19, Ayalon saw a gap: the old idle came
       // back for a moment between the change and the new idle, as the CSS sheet and the GSAP wait run on two clocks)
       const ms = p.change ? playSheet(k, p.change, true) : 0;
       if (ms) await wait(ms);
+      else if (shot) await wait(450);
     }
     const next = phaseDef(f.base, p, f.def!).sprite;
     if (next?.src) await decoded(next.src);
-    if (dead || !f.alive) return;
+    if (dead) return;
+    // no change sheet: she turns under the white
+    if (shot && !p.change) await shot.flash();
+    if (dead) return;
     const held = pod.querySelector<HTMLElement>('.er-ce-move');
     becomePhase(k, n, held);
     if (held) {
@@ -1292,10 +1282,109 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       await painted();
       held.remove();
     }
-    const def = f.def!;
     render();
-    banner(esc(def.name), esc(p.banner ?? (def.title ? def.title : 'She changes')));
+    if (shot) {
+      if (p.change) {
+        await wait(250);
+        await shot.flash();
+      }
+      if (dead) return;
+      shot.back();
+      await wait(320);
+      if (dead) return;
+    }
+    const def = f.def!;
+    banner(esc(def.name), esc(p.banner ?? (def.title ? def.title : 'She changes')), !!shot);
+    if (shot) {
+      thud(0.5);
+      shake();
+    }
     await wait(1400);
+  }
+  /** A few embers rising off her as she changes. */
+  function phaseEmbers(k: Zone) {
+    const [x, y] = foeXY(k);
+    for (let i = 0; i < 30; i++)
+      emit({
+        x: x + Math.random() * 60 - 30,
+        y: y + Math.random() * 70 - 20,
+        vx: (Math.random() - 0.5) * 3,
+        vy: -1 - Math.random() * 2.5,
+        drag: 0.97,
+        decay: 0.022,
+        size: 2 + Math.random() * 4,
+        col: FIRE[i % 4],
+      });
+  }
+  /**
+   * The stop when she changes (2026-12-26, Ayalon's pick from the mock: the full-body shot, no push to her face):
+   * black bars slide in, everything but her goes, and she stands in the middle, head to feet, on a red glow.
+   * `flash` whites the screen out, `back` snaps the fight back under it with a ring.
+   */
+  async function closeUp(k: Zone) {
+    const pod = pods[k],
+      fig = pod.querySelector<HTMLElement>('.er-ce-fig')!,
+      card = pod.querySelector<HTMLElement>('.er-ce-card')!,
+      others = ZONES.filter((z) => z !== k && S.foes[z].alive && pods[z]).map((z) => pods[z]);
+    const back = document.createElement('div'),
+      over = document.createElement('div');
+    back.className = 'er-cu-back';
+    over.className = 'er-cu';
+    over.innerHTML = '<i class="er-cu-top"></i><i class="er-cu-bot"></i><b></b>';
+    app.prepend(back);
+    app.appendChild(over);
+    app.classList.add('er-cu-on');
+    const [top, bot, white] = [...over.children] as HTMLElement[];
+    // her figure's middle goes to the middle of the gap between the bars; a small one also grows to fill it
+    const a = app.getBoundingClientRect(),
+      st = stage.getBoundingClientRect(),
+      b = (pod.querySelector('.er-ce-sprite') ?? fig).getBoundingClientRect(),
+      gap = a.height - top.offsetHeight - bot.offsetHeight;
+    const scale = Math.max(1, Math.min((a.width * 1.24) / b.width, (gap * 0.94) / b.height));
+    const cx = b.left + b.width / 2 - st.left,
+      cy = b.top + b.height / 2 - st.top;
+    gsap.fromTo(top, { yPercent: -101 }, { yPercent: 0, duration: 0.3, ease: 'power3.out' });
+    gsap.fromTo(bot, { yPercent: 101 }, { yPercent: 0, duration: 0.3, ease: 'power3.out' });
+    gsap.fromTo(back, { opacity: 0 }, { opacity: 1, duration: 0.5 });
+    gsap.to([card, boardWrap, heroBox, ...others], { opacity: 0, duration: 0.25 });
+    tone(70, 1.3, 'sawtooth', 0.05, 190);
+    await tw(stage, {
+      x: a.left + a.width / 2 - st.left - cx * scale,
+      y: a.top + top.offsetHeight + gap / 2 - st.top - cy * scale,
+      scale,
+      transformOrigin: '0 0',
+      duration: 0.5,
+      ease: 'power3.inOut',
+    });
+    return {
+      flash: () => tw(white, { opacity: 1, duration: 0.08 }),
+      back() {
+        gsap.set(stage, { clearProps: 'transform,transformOrigin' });
+        gsap.set([card, boardWrap, heroBox, ...others], { clearProps: 'opacity' });
+        back.remove();
+        app.classList.remove('er-cu-on');
+        gsap.to(top, { yPercent: -101, duration: 0.25 });
+        gsap.to(bot, { yPercent: 101, duration: 0.25 });
+        gsap.to(white, { opacity: 0, duration: 0.35, onComplete: () => over.remove() });
+        gsap.fromTo(
+          fig,
+          { scale: 1.14, transformOrigin: '50% 100%' },
+          { scale: 1, duration: 0.4, ease: 'power2.out', clearProps: 'transform,transformOrigin' },
+        );
+        const [x, y] = foeXY(k),
+          ring = document.createElement('div');
+        ring.className = 'er-cu-ring';
+        ring.style.left = x + 'px';
+        ring.style.top = y + 'px';
+        app.appendChild(ring);
+        gsap.fromTo(
+          ring,
+          { opacity: 1, scale: 0.3 },
+          { opacity: 0, scale: 3.2, duration: 0.8, ease: 'power2.out', onComplete: () => ring.remove() },
+        );
+        phaseEmbers(k);
+      },
+    };
   }
   /** Clash: she becomes phase n's self at once (name, rune, figure, attacks), no show. `held`: a change sheet's last
    * frame still showing over her, which the caller takes away once the new figure has painted. */
@@ -1640,12 +1729,18 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       if (S.foes[k].alive) await changePhase(k, n);
     }
   }
-  function banner(a: string, b = '') {
+  /** `slam`: her new name after a change, big and low over the board. */
+  function banner(a: string, b = '', slam = false) {
     const el = $('.er-banner');
+    el.classList.toggle('er-slam', slam);
     el.innerHTML = a + (b ? `<small>${b}</small>` : '');
     gsap.killTweensOf(el);
-    gsap.fromTo(el, { opacity: 0, scale: 1.3 }, { opacity: 1, scale: 1, duration: 0.25, ease: 'back.out(2)' });
-    gsap.to(el, { opacity: 0, duration: 0.3, delay: 1 });
+    gsap.fromTo(
+      el,
+      { opacity: 0, scale: slam ? 2.1 : 1.3 },
+      { opacity: 1, scale: 1, duration: 0.25, ease: slam ? 'power4.in' : 'back.out(2)' },
+    );
+    gsap.to(el, { opacity: 0, duration: 0.3, delay: slam ? 1.3 : 1 });
   }
   function showCombo(n: number, m: number) {
     const el = $('.er-combo');

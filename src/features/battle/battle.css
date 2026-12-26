@@ -2580,6 +2580,65 @@ div.er-ce-flash:not(.er-ce-sprite) {
   visibility: hidden;
 }
 
+/* ---------- her change (2026-12-26, Ayalon's pick): bars close around her, head to feet, on a red glow ---------- */
+.er-cu-back {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 42% at 50% 45%, rgba(255, 42, 26, 0.53), rgba(122, 8, 8, 0.24) 60%, transparent),
+    rgba(5, 2, 8, 0.72);
+}
+.er-cu {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+}
+.er-cu > * {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #000;
+}
+.er-cu-top {
+  top: 0;
+  height: 21%;
+}
+.er-cu-bot {
+  bottom: 0;
+  height: 31%;
+}
+.er-cu > b {
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+}
+.er-cu-ring {
+  position: absolute;
+  z-index: 6;
+  width: 200px;
+  height: 200px;
+  margin: -100px 0 0 -100px;
+  border-radius: 50%;
+  border: 5px solid #ffcf8a;
+  box-shadow:
+    0 0 24px #ff5a1a,
+    inset 0 0 24px #ff5a1a;
+  pointer-events: none;
+}
+/* only her: the rest of the stage steps out while the bars are in */
+.er-cu-on .er-stage > :not(.er-cx),
+.er-cu-on .er-float,
+.er-cu-on .er-combo-wrap {
+  visibility: hidden;
+}
+.er-banner.er-slam {
+  top: 69%;
+  font-size: 46px;
+  line-height: 1;
+}
+
 /* ---------- comic panel cut-in (a clip mid-fight, 2026-12-17) ---------- */
 .er-comic {
   position: absolute;

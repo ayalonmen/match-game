@@ -101,10 +101,15 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   to change"): an enemy's `phases` (`EnemyPhase`: `at` a share of her full health, `name`, `title`, `element`, `power`,
   `banner`, `change`, `sprite`, `cut`). When a blow drops her to a mark (and she still stands) her change waits for the
   next pause (`phaseDue`, played in `flushBanners` after the banners already queued; a blow past two marks plays both):
-  her `cut` clip first (the comic panel, or straight on the whole screen with `full`), then she flares, plays her
+  her `cut` clip first (the comic panel, or straight on the whole screen with `full`), then she plays her
   `change` sheet once and comes back as `phaseDef(base, phase, prev)` (what a phase leaves out stays as in the phase before): her new name on the card, her rune (faction), her
   attacks and special x`power` of her first phase's (not stacking), and her new `sprite` (idle and moves; her armor
   pieces and stand stay). A banner names her. The sim (`engine/sim.ts`) changes her the same way.
+  - The stop (2026-12-26, Ayalon's pick from a mock of five, the full-body shot only: "just the second one"): `closeUp`
+    slides black bars in, fades the board, the heroes and the other enemies, and brings her to the middle, head to feet,
+    on a red glow (a small enemy also grows to fill the gap). Her change plays there; then a white flash, the fight
+    snaps back with a ring and embers, and her new name slams in over the board (`.er-slam`). With no `change` sheet she
+    turns under the flash. A phase with a `cut` clip and no sheet gets no second stop; reduced motion gets none.
 - Two waves (2026-12-16, Hadar: "break the fight to two sections, one showing the left and right demons each on 3
   colums size - make sure the size is by the size of the platform. After you kill both monsters you play against the
   boss demon who is on 5 width in the middle. split the HP of the enemis - dont double it"). Wave 1: the left enemy
