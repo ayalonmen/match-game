@@ -84,7 +84,7 @@ Mechanics only: no names, art, text or layout from that game. Rules in `engine/c
   `enemies` (`EnemyDef`: an animated `sprite` sheet, a `figure` cutout, or a `portrait` painting shown in a gold arch).
 - Enemy art (2026-12-16, Hadar: "use these sprite sheets to replace the three enemies like example below. make the
   center one bigger"): Hadar's three idle sheets (6 x 4 frames each, keyed off green, trimmed) play at 12 frames a
-  second, stepped by CSS (`.er-ce-sprite`; a still first frame under reduced motion). As in the Empires & Puzzles
+  second, drawn on a `<canvas>` in `.er-ce-sprite` (a still first frame under reduced motion; see "Smooth sprites"). As in the Empires & Puzzles
   screenshot, each stands on her stone base with her card under it: the two sides stand back and higher, the centre
   one forward, lower and bigger, in front of them. Later the same day Hadar moved the Skirmisher to the left, put the
   Velvet Duelist in the centre, and asked that each fit her own columns ("left and right side is two columns size, the
@@ -305,3 +305,16 @@ over 75% is critFail, any other loss fail.
 - `battle/RuneBattle.tsx` mounts it; the setup props remount it, the callbacks are read live.
 - Under prefers-reduced-motion it speeds GSAP's global timeline ×3 while mounted (as the prototype did) and skips
   the screen shakes.
+- Smooth sprites and the top row (2026-12-26, Ayalon: "pre-loaded, so there will not be any jumps", "the health bar
+  of the enemy is blocking the finger at the upper board"). A sheet used to be a CSS background stepped by a CSS
+  animation, and the browser decoded it on the main thread the moment it first showed (a boss's 2240x6240 idle froze
+  the fight for a quarter of a second as she stepped in, and again at every phase). `sprites.ts` (`createSheets`) now
+  loads each sheet off the main thread (fetch, `createImageBitmap` of the blob), cuts it into one bitmap per frame a
+  few at a time, and one `requestAnimationFrame` ticker draws the frames on each enemy's canvas (and its white-flash
+  twin). `syncSheets()` keeps the looks on screen, the next phase's and the next wave's, and lets the rest go, so the
+  memory held stays bounded; the first deal waits for wave one's sheets and the background (5 s at most), and a phase
+  change waits up to 1.5 s for its sheet before going on without it. A move whose sheet isn't cut yet is skipped
+  rather than waited for. The board's touches are caught by `.er-touch`, a pad a little larger than the board that
+  sits over the enemy cards (0.42 of a cell above and at the sides), with the row and column clamped, so a thumb that
+  lands on the health bar still grabs the top row; taps higher up still aim at the enemy. The particle canvas draws
+  at 1.5x at most.
