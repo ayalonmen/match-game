@@ -868,7 +868,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         `<img src="${IMG[t]}" alt="">` +
         (charge ? `<span class="er-chg">${CHARGE_BADGE[charge]}</span>` : '');
     board.appendChild(el);
-    gsap.set(el, { x: c * s, y: r * s });
+    if (!building) gsap.set(el, { x: c * s, y: r * s });
     return { id: ++uid, type: t, el, rune, charge };
   }
   const chargedOnBoard = () => grid.reduce((n, row) => n + row.filter((t) => t?.charge && !isDie(t.type)).length, 0);
@@ -879,11 +879,23 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     grid[r][c] = makeTile(t.type, r, c, t.rune, ch);
     gsap.from(grid[r][c]!.el, { scale: 1.6, opacity: 0, duration: 0.3 });
   }
+  /** A whole board is being made: its runes are placed in one go after (see `buildBoard`). */
+  let building = false;
   function buildBoard() {
     board.querySelectorAll('.er-tile').forEach((e) => e.remove());
     const g = newBoard(rng);
+    // every rune goes on the page first and all are placed at once: placing each as it was made had the browser work
+    // the page's styles out again 42 times over (GSAP reads an element's style before it first moves it)
+    building = true;
     grid = g.map((row, r) => row.map((t, c) => makeTile(t!, r, c)));
-    gsap.set(board.querySelectorAll('.er-tile'), { opacity: 0 });
+    building = false;
+    const cells = grid.flatMap((row, r) => row.map((t, c) => ({ el: t!.el, r, c })));
+    gsap.set(
+      cells.map((x) => x.el),
+      // (all but unseen, not unseen: the browser then draws each rune once now, while the fight is still coming in,
+      // and not in the deal's first frames)
+      { x: (i: number) => cells[i].c * s, y: (i: number) => cells[i].r * s, opacity: 0.002 },
+    );
   }
   // rune landing: squash from the bottom, spring back, a puff of its colour after a long fall
   function land(el: HTMLElement, dist: number, t: CellType, r: number, c: number) {
@@ -924,18 +936,15 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   }
   // the board deals in: slots light up from the middle, a gold line runs over the top, then the runes rain in column by column
   async function dealBoard() {
-    const slotEls = [...slots.children];
-    gsap.fromTo(
-      slotEls,
-      { opacity: 0, scale: 0.4 },
-      {
-        opacity: 1,
-        scale: 1,
-        duration: 0.35,
-        ease: 'back.out(2)',
-        stagger: { each: 0.012, grid: [ROWS, COLS], from: 'center' },
-      },
-    );
+    // the slots pop in from the middle by a CSS animation (GSAP read each of the 42 slots' styles to start one, which
+    // held the deal's first frame); each waits by how far it is from the middle
+    const far = Math.hypot((COLS - 1) / 2, (ROWS - 1) / 2);
+    ([...slots.children] as HTMLElement[]).forEach((el, i) => {
+      const d = Math.hypot((i % COLS) - (COLS - 1) / 2, Math.floor(i / COLS) - (ROWS - 1) / 2);
+      el.style.animationDelay = ((d / far) * 0.49).toFixed(3) + 's';
+    });
+    slots.classList.add('er-slots-in');
+    later(() => slots.classList.remove('er-slots-in'), 1100);
     const b = board.getBoundingClientRect(),
       a = app.getBoundingClientRect();
     later(
@@ -955,13 +964,14 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     );
     tone(196, 0.5, 'triangle', 0.06, 2);
     await wait(320);
-    const jobs: Promise<void>[] = [];
-    for (let c = 0; c < COLS; c++)
+    // each column is set off on its own turn, when its first rune is due: starting all 42 falls in one go held a frame
+    const column = (c: number) => {
+      const jobs: Promise<void>[] = [];
       for (let r = ROWS - 1; r >= 0; r--) {
         // Clash: the runes rise in from under the board (the board drops upward)
         const t = tile(r, c),
           start = UP ? (ROWS - 1) * s + s * (1.2 + r * 1.15) : -s * (1.2 + (ROWS - 1 - r) * 1.15),
-          delay = c * 0.06 + (UP ? r : ROWS - 1 - r) * 0.05;
+          delay = (UP ? r : ROWS - 1 - r) * 0.05;
         gsap.set(t.el, { y: start, opacity: 1 });
         jobs.push(
           fall(t.el, r, Math.abs(r * s - start) / s, delay).then(() => {
@@ -970,6 +980,15 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
           }),
         );
       }
+      return Promise.all(jobs);
+    };
+    const jobs: Promise<unknown>[] = [];
+    for (let c = 0; c < COLS; c++)
+      jobs.push(
+        wait(c * 60).then((): unknown => {
+          if (!dead) return column(c);
+        }),
+      );
     await Promise.all(jobs);
   }
   /** A rune slides to a cell, and stands on it even if the board was laid out at another size meanwhile. */
@@ -3446,10 +3465,14 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
   function sizeP() {
     // soft glows and trails: 1.5x is plenty, and a full-screen canvas at 2x is half as many pixels again to fill
     const d = Math.min(1.5, devicePixelRatio || 1);
-    pW = app.clientWidth;
-    pH = app.clientHeight;
-    pc.width = pW * d;
-    pc.height = pH * d;
+    const w = app.clientWidth,
+      h = app.clientHeight;
+    // (setting a canvas's size clears it and makes a new one, even at the size it has)
+    if (w === pW && h === pH && pc.width === Math.round(w * d)) return;
+    pW = w;
+    pH = h;
+    pc.width = Math.round(pW * d);
+    pc.height = Math.round(pH * d);
     px.setTransform(d, 0, 0, d, 0, 0);
   }
   function emit(p: Partial<Particle> & { x: number; y: number }) {
@@ -4919,6 +4942,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     Promise.all([
       ...(WAVES[0]?.enemies ?? []).map((e) => (e.sprite ? sheets.load(e.sprite) : true)),
       o.background ? decoded(o.background, 5000) : true,
+      // the runes and the board's frame too, so the deal's first frames don't wait on them
+      ...[...Object.values(IMG), boardFrameImg].map((src) => decoded(src, 2000)),
     ]),
     new Promise<void>((r) => window.setTimeout(r, 5000)),
   ]);
@@ -4930,7 +4955,10 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (hold > 0) await new Promise<void>((r) => later(r, hold));
     await firstLook;
     if (dead) return;
-    await dealBoard();
+    // the sheets for later (the next wave, a phase) wait until the board is dealt: cutting them takes turns the deal needs
+    const dealt = dealBoard();
+    sheets.after(dealt);
+    await dealt;
     S.busy = false;
     if (WARDS) {
       lockhint.style.opacity = '1';

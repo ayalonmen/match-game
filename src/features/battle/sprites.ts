@@ -52,13 +52,15 @@ export interface Sheets {
   play(cv: HTMLCanvasElement, s: SheetSpec, opts?: { once?: boolean; mirror?: HTMLCanvasElement | null }): void;
   /** The pictures held cut right now (for tests and the debug handle). */
   held(): string[];
+  /** Sheets still being cut wait until `busy` is over: cutting takes the main thread in turns an animation needs. */
+  after(busy: Promise<unknown>): void;
   dispose(): void;
 }
 
 const key = (s: SheetSpec) => `${s.cols ?? 1}x${s.rows ?? 1}|${s.src}`;
 
 /** How many frames are cut before the page gets a turn: cutting a 100-frame sheet in one go would hold a frame. */
-const CUT_BATCH = 6;
+const CUT_BATCH = 2;
 
 /** A picture as an element, loaded and (where the browser can) decoded. */
 async function picture(src: string): Promise<HTMLImageElement | null> {
@@ -77,7 +79,7 @@ async function picture(src: string): Promise<HTMLImageElement | null> {
   return img.naturalWidth ? img : null;
 }
 
-async function decode(s: SheetSpec): Promise<Frames | null> {
+async function decode(s: SheetSpec, gate: { until: Promise<unknown> }): Promise<Frames | null> {
   // From the file's bytes the browser unpacks the picture off the page's thread; from an <img> some do it on the
   // page's thread, which would hold the fight for as long as a big sheet takes.
   let whole: ImageBitmap | null = null;
@@ -114,6 +116,7 @@ async function decode(s: SheetSpec): Promise<Frames | null> {
         for (let j = i; j < Math.min(n, i + CUT_BATCH); j++) batch.push(createImageBitmap(whole, ...cell(j)));
         cells.push(...(await Promise.all(batch)));
         await new Promise<void>((r) => setTimeout(r, 0));
+        await gate.until;
       }
       whole.close();
       return {
@@ -152,6 +155,8 @@ export function createSheets(still: boolean): Sheets {
   // one sheet at a time: while a big one is cut it takes its size twice over
   let line: Promise<unknown> = Promise.resolve();
   let gone = false;
+  /** Cutting waits for this between batches (see `after`). */
+  const gate = { until: Promise.resolve() as Promise<unknown> };
   let raf = 0;
 
   function load(s: SheetSpec): Promise<boolean> {
@@ -160,7 +165,7 @@ export function createSheets(still: boolean): Sheets {
     if (have.has(k)) return Promise.resolve(true);
     let p = loading.get(k);
     if (!p) {
-      p = (line = line.then(() => (gone || !want.has(k) ? null : decode(s)))).then((f) => {
+      p = (line = line.then(() => (gone || !want.has(k) ? null : decode(s, gate)))).then((f) => {
         loading.delete(k);
         const fr = f as Frames | null;
         if (!fr) return false;
@@ -236,6 +241,12 @@ export function createSheets(still: boolean): Sheets {
       if (!step(cv, p, performance.now())) return void players.delete(cv);
       players.set(cv, p);
       if (!raf) raf = requestAnimationFrame(tick);
+    },
+    after(busy) {
+      gate.until = busy.then(
+        () => {},
+        () => {},
+      );
     },
     held: () => [...have.keys()].map((k) => k.slice(k.indexOf('|') + 1)),
     dispose() {
