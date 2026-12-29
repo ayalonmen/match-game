@@ -155,6 +155,11 @@ export interface ControllerOptions {
   onContinue: (r: BattleResult) => void;
   /** The player closed the how-to-play card. */
   onTutorialEnd: () => void;
+  /**
+   * A cut-in clip (the comic panel or a phase's clip) starts playing, with its video and the `id` it was given, and
+   * `null` once it is put away: the host can draw over it (subtitles on the clip's own clock).
+   */
+  onClip?: (clip: PlayingClip | null) => void;
   /** A `performance.now()` time: the board waits for it before dealing in (the host's entrance plays first). */
   startAt?: number;
   /** Open on the enemy card (her art, name, health, clock, moves) before the fight, as Ember Wheels did. */
@@ -187,6 +192,8 @@ export type ComicMoment = 'boss' | 'half' | 'final';
 export interface ComicPanel {
   /** The clip, any shape: the panel takes its shape, so all of it shows (inside the screen's room). */
   src: string;
+  /** The host's own name for this clip, handed back through `onClip` (e.g. to show its subtitles). */
+  id?: string;
   /**
    * When it plays, once per fight: 'boss' as the boss steps in for the second wave (Clash; the default there), 'half'
    * when the boss first drops to half health (the classic fight's only moment), 'final' on the blow that wins, before
@@ -202,6 +209,11 @@ export interface ComicPanel {
   sound?: boolean;
   /** Fill the screen, straight, in place of the slanted panel (an enemy's phase cut). */
   full?: boolean;
+}
+/** A cut-in clip as it plays: the host follows `video.currentTime` for its own overlays. */
+export interface PlayingClip {
+  id?: string;
+  video: HTMLVideoElement;
 }
 export type FigureFraming = 'auto' | 'full' | 'close';
 type Die = 'd20' | 'd20a';
@@ -1719,6 +1731,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       video.play().catch(() => done());
     });
     const onEnd = () => done();
+    o.onClip?.({ id: cfg.id, video });
     video.addEventListener('ended', onEnd, { once: true });
     video.addEventListener('error', onEnd, { once: true });
     const safety = window.setTimeout(done, 20000);
@@ -1744,6 +1757,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     video.removeEventListener('ended', onEnd);
     video.removeEventListener('error', onEnd);
     video.pause();
+    o.onClip?.(null);
     if (dead) return;
     gsap.to([skip, cap, sfx], { opacity: 0, duration: 0.15 });
     gsap.to(burst, { opacity: 0, duration: 0.35 });

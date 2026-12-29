@@ -13,6 +13,7 @@ export {
   type BattleHandle,
   type FigureFraming,
   type ComicPanel,
+  type PlayingClip,
   type ComicMoment,
   type TestPick,
 } from './features/battle';
