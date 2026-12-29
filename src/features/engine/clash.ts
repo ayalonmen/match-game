@@ -165,6 +165,8 @@ export interface EnemyPhase {
 /** A clip played before a phase change (as the Battle node's comic panel). */
 export interface PhaseCut {
   src: string;
+  /** The host's own name for this clip, handed back through `onClip` (e.g. to show its subtitles). */
+  id?: string;
   /** Fill the screen, straight, in place of the slanted comic panel. */
   full?: boolean;
   caption?: string;

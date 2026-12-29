@@ -266,6 +266,10 @@ panel (paper edge, black ink line, halftone dots, slanted) slams in with the cap
 pops on the clip's own clock at `sfxAt` seconds; Skip shows after 1.5 s; the panel drops away and the banners follow.
 The fight waits for it (it plays at the next banner pause). The clip is made once at mount so it is loaded in time.
 
+Subtitles (2026-12-29, Ayalon: the host draws them, so the story game's one subtitle look stays in one place): the
+comic panel and a phase's `cut` take an `id`, and `onClip` reports `{ id, video }` as either clip starts and `null`
+when it is put away. The fight draws no subtitles of its own.
+
 ## The look (2026-11-25)
 
 Ayalon's Water Hag layout (`docs/reference/design/water-hag-layout.png`) with his antique gold art in

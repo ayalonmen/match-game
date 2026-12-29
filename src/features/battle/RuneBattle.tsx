@@ -14,6 +14,7 @@ import {
   type BattleResult,
   type ComicPanel,
   type FigureFraming,
+  type PlayingClip,
   type TestPick,
 } from './controller';
 import { partyFor, type HeroId, type PartyOverrides } from './heroes';
@@ -109,6 +110,11 @@ export interface RuneBattleProps {
   onEnd?: (r: BattleResult) => void;
   /** The end card's Continue button; without it the card offers Fight again. */
   onContinue?: (r: BattleResult) => void;
+  /**
+   * A cut-in clip (the comic panel, or an enemy phase's `cut`) starts, with its `<video>` and the `id` given on it, and
+   * `null` when it is put away. The host draws its own subtitles over it, on the clip's clock.
+   */
+  onClip?: (clip: PlayingClip | null) => void;
   className?: string;
   /** For tests: the running fight. */
   handleRef?: (h: BattleHandle | null) => void;
@@ -265,6 +271,7 @@ export function RuneBattle(props: RuneBattleProps) {
       haptic: (p) => (cbs.current.haptic ?? vibrate)(p),
       onEnd: (r) => cbs.current.onEnd?.(r),
       onContinue: (r) => cbs.current.onContinue?.(r),
+      onClip: (c) => cbs.current.onClip?.(c),
       onTutorialEnd: () => {
         markTutorialSeen();
         cbs.current.onTutorialEnd?.();
