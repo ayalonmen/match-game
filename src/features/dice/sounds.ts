@@ -21,7 +21,10 @@ function vibrate(pattern: number | number[]) {
 export function synthSounds(
   ctx: () => AudioContext | null,
   haptic: (pattern: number | number[]) => void = vibrate,
+  /** Where the sounds go (the host's master gain); left out, the context's speakers. */
+  output: (ac: AudioContext) => AudioNode = (ac) => ac.destination,
 ): DiceSounds {
+  const dest = output;
   function noise(ac: AudioContext, dur: number) {
     const n = Math.floor(ac.sampleRate * dur),
       buf = ac.createBuffer(1, n, ac.sampleRate),
@@ -35,7 +38,7 @@ export function synthSounds(
     const g = ac.createGain();
     g.gain.setValueAtTime(v, ac.currentTime);
     g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
-    g.connect(ac.destination);
+    g.connect(dest(ac));
     return g;
   }
   function tone(f: number, dur: number, v: number, type: OscillatorType = 'sine', slide = 1) {

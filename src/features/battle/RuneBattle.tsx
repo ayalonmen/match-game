@@ -101,6 +101,13 @@ export interface RuneBattleProps {
   /** No sound (follow the host's own sound setting). */
   muted?: boolean;
   /**
+   * The host's audio context (e.g. Howler.ctx), already woken by the player's taps, so the fight starts with sound.
+   * Left out, the fight makes its own and wakes it on the first touch anywhere on the page.
+   */
+  audioContext?: AudioContext | null;
+  /** Where the fight's sounds go in that context (e.g. Howler.masterGain, so the host's mute covers them). */
+  audioOut?: AudioNode | null;
+  /**
    * The dice's buzz on phones as they fly and land (only the dice buzz). Pass the host's own haptics (its on/off
    * setting, an iPhone fallback); left out, the fight calls navigator.vibrate itself. A function that does nothing
    * turns it off.
@@ -261,6 +268,9 @@ export function RuneBattle(props: RuneBattleProps) {
       skipToBoss: !!s.skipToBoss,
       testEnemy: s.testEnemy,
       muted: !!s.muted,
+      // live objects, not settings: read from the props as the fight mounts (JSON would lose them)
+      audioContext: cbs.current.audioContext,
+      audioOut: cbs.current.audioOut,
       d10Damage: s.d10Damage,
       d20Fates: s.d20Fates,
       lightningChance: s.lightningChance,
