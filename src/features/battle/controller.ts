@@ -131,6 +131,14 @@ export interface ControllerOptions {
   introSub: string;
   /** No sound (the host's own sound setting). */
   muted?: boolean;
+  /**
+   * The host's audio context, already woken by the player's taps before the fight (2026-12-30: a fight that made
+   * its own context after the tap that started it began silent until the board was touched). Left out, the fight
+   * makes its own and wakes it on the first touch anywhere. The fight never closes the host's.
+   */
+  audioContext?: AudioContext | null;
+  /** Where the fight's sounds go in the host's context (e.g. its master gain, so its mute covers them). */
+  audioOut?: AudioNode | null;
   /** A buzz on phones while the dice fly and land (the host's haptics, or navigator.vibrate). */
   haptic: (pattern: number | number[]) => void;
   /** The silver d10's damage per pip (default D10.mult). */
@@ -764,18 +772,31 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     });
 
   /* ---------- sound (tiny synth) ---------- */
-  let ac: AudioContext | null = null;
-  function audio() {
-    if (!ac) {
-      try {
-        const Ctx =
-          window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (Ctx) ac = new Ctx();
-      } catch {
-        ac = null;
-      }
+  // The host's context when it gave one: it was woken by the taps that led here, so the fight's first sounds
+  // play. Else our own, made now and woken by the first touch anywhere on the page (a browser only lets a
+  // context start inside a tap, and the old one woke on the board alone, so the fight could start silent).
+  const hostAc = o.audioContext && o.audioContext.state !== 'closed' ? o.audioContext : null;
+  let ac: AudioContext | null = hostAc;
+  const outNode = (): AudioNode => (hostAc && o.audioOut ? o.audioOut : ac!.destination);
+  if (!ac && !muted) {
+    try {
+      const Ctx =
+        window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (Ctx) ac = new Ctx();
+    } catch {
+      ac = null;
     }
-    if (ac && ac.state === 'suspended') void ac.resume();
+  }
+  /** Wakes the context (suspended, or 'interrupted' on iOS after a call or the lock screen); safe outside a tap. */
+  function audio() {
+    if (ac && ac.state !== 'running' && ac.state !== 'closed') void ac.resume().catch(() => {});
+  }
+  // any touch, click or key on the page wakes it, captured before the fight's own handlers can stop it
+  const WAKE = ['pointerdown', 'touchend', 'click', 'keydown'] as const;
+  const wake = () => audio();
+  if (ac && !muted) {
+    WAKE.forEach((t) => window.addEventListener(t, wake, { capture: true, passive: true }));
+    audio();
   }
   function tone(f: number, d = 0.12, type: OscillatorType = 'triangle', v = 0.12, slide = 0) {
     if (muted || !ac) return;
@@ -787,7 +808,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
     g.gain.setValueAtTime(v, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    osc.connect(g).connect(ac.destination);
+    osc.connect(g).connect(outNode());
     osc.start(t);
     osc.stop(t + d);
   }
@@ -805,7 +826,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
     f.frequency.value = 900;
     src.buffer = b;
     g.gain.value = v;
-    src.connect(f).connect(g).connect(ac.destination);
+    src.connect(f).connect(g).connect(outNode());
     src.start(t);
     tone(70, 0.2, 'sine', v * 0.8, 0.5);
   }
@@ -3147,6 +3168,7 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
         synthSounds(
           () => (muted ? null : ac),
           (p) => o.haptic(p),
+          () => outNode(),
         ),
         reduce,
         (x, y, n) => sparks(x, y, n),
@@ -5222,7 +5244,8 @@ export function mountBattle(root: HTMLElement, o: ControllerOptions): BattleHand
       gsap.globalTimeline.timeScale(prevScale);
       dice?.dispose();
       sheets.dispose();
-      void ac?.close();
+      WAKE.forEach((t) => window.removeEventListener(t, wake, { capture: true }));
+      if (ac && ac !== hostAc) void ac.close();
       root.innerHTML = '';
       root.classList.remove('er-root');
     },
